@@ -14,6 +14,15 @@ const lessons = [
 const lessonData=createPrimeDataset(100), sieve=createSieveTrace(100);
 const ratio=(n:number,d:number)=>`${(100*n/d).toFixed(2)}%`;
 const cap=(x:number,min:number,max:number)=>Math.min(max,Math.max(min,x));
+const smoothstep=(t:number)=>t*t*(3-2*t);
+const HALO_SCALE=2.9;
+
+function openingOffset(offset:number,span:number) {
+  const comfortable=span*.20, easing=span*.11;
+  const excess=Math.abs(offset)-comfortable;
+  if(excess<=0)return offset;
+  return Math.sign(offset)*(comfortable+easing*Math.tanh(excess/easing));
+}
 
 export function mountPrimeConstellation(host:HTMLElement) {
   host.innerHTML=`<main class="prime-atlas" data-prime-atlas>
@@ -70,34 +79,95 @@ export function mountPrimeConstellation(host:HTMLElement) {
   type State='idle'|'playing'|'paused'|'finished';
   let state:State=motion.matches?'finished':'idle', elapsed=motion.matches?DURATION:0;
   let speed=1, frameId=0, previous:number|null=null, lastPaint=-Infinity, disposed=false;
-  let width=1,height=1,zoom=1,panX=0,panY=0,selected=0, renderCount=0;
+  let width=1,height=1,corner=0,zoom=1,panX=0,panY=0,selected=0, renderCount=0;
   let map={scale:1,x:0,y:0}, paintedUntil=0;
   const displayNumber=new Intl.NumberFormat('ja-JP');
   const nfmt=(n:number)=>displayNumber.format(n);
+  type Point={x:number;y:number};
+  const px=(n:number)=>map.x+coords.x[n]*map.scale;
+  const py=(n:number)=>map.y-coords.y[n]*map.scale;
+  const openingInfluence=()=>1-smoothstep(cap((elapsed-3000)/4000,0,1));
+  const primeRadius=()=>cap(map.scale*.115,.58+.4*openingInfluence(),2.25);
+  // The stage clips the canvas to a rounded rectangle. A circular marker
+  // expands the corner arc; a square marker expands the inner rectangle.
+  function intersectsArt(x:number,y:number,radius:number,square:boolean,verticalRadius=radius) {
+    if(x+radius<=0||x-radius>=width||y+verticalRadius<=0||y-verticalRadius>=height)return false;
+    const inset=square?radius:0, reach=corner+(square?0:radius);
+    const dx=Math.max(0,corner-Math.min(x,width-x)-inset);
+    const dy=Math.max(0,corner-Math.min(y,height-y)-(square?verticalRadius:0));
+    return dx===0&&dy===0||dx*dx+dy*dy<reach*reach;
+  }
+  function clippedByArt(x:number,y:number,radius:number,square:boolean,verticalRadius=radius) {
+    const left=Math.min(x,width-x),top=Math.min(y,height-y);
+    if(left<radius||top<verticalRadius)return true;
+    const inset=square?radius:0, reach=Math.max(0,corner-(square?0:radius));
+    const dx=Math.max(0,corner-left+inset),dy=Math.max(0,corner-top+(square?verticalRadius:0));
+    return dx*dx+dy*dy>reach*reach;
+  }
+  function compositeVisible(x:number,y:number,imageLayer:boolean,click?:Point) {
+    let rx=.5,ry=.5;
+    if(imageLayer){
+      if(x<0||x>=width||y<0||y>=height)return false;
+      // A backing pixel in either straight strip fits entirely in the stage.
+      if(Math.min(x,width-x)>corner+1||Math.min(y,height-y)>corner+1)return true;
+      const dx=canvas.width/width,dy=canvas.height/height;
+      rx=.5/dx;ry=.5/dy;
+      x=(Math.floor(x*dx)+.5)/dx;y=(Math.floor(y*dy)+.5)/dy;
+    }else{
+      x+=rx;y+=ry;
+    }
+    if(!intersectsArt(x,y,rx,true,ry))return false;
+    return !click||!clippedByArt(x,y,rx,true,ry)||Math.abs(click.x-x)<rx&&Math.abs(click.y-y)<ry;
+  }
+  const usesCompositeImage=(until:number)=>Boolean(compositeContext)&&until>2000;
+  function cameraFor(f:ReturnType<typeof primeConstellationFrame>) {
+    const {minX,maxX,minY,maxY,x,y}=coords;
+    const fit=Math.min(width*.83/Math.max(1,maxX-minX),height*.76/Math.max(1,maxY-minY));
+    const finalX=(minX+maxX)/2,finalY=(minY+maxY)/2;
+    const middleX=width/2,middleY=height*.48;
+    if(motion.matches||elapsed>=7000){
+      const scale=fit*(motion.matches?1:f.zoom)*zoom;
+      return {scale,x:middleX+panX-scale*finalX,y:middleY+panY+scale*finalY};
+    }
+
+    const approach=elapsed/7000;
+    // Bound the opening magnification by the projected distance from 1 to 2.
+    const pairScale=Math.min(width*.48/Math.abs(x[2]-x[1]),height*.48/Math.abs(y[2]-y[1]));
+    const openingBoost=cap(pairScale/(f.zoom*fit)-1,0,5);
+    const automaticScale=fit*f.zoom*(1+openingBoost*(1-approach)**2);
+    const centerProgress=approach+approach**3*(1-approach);
+    const centerX=x[1]+(finalX-x[1])*centerProgress,centerY=y[1]+(finalY-y[1])*centerProgress;
+    const offsetX=(x[2]-centerX)*automaticScale,offsetY=(centerY-y[2])*automaticScale;
+    // Keep 2 away from the rim throughout the opening. Release the framing
+    // smoothly during the second chapter before following the full star field.
+    const keep=openingInfluence();
+    const shiftX=(openingOffset(offsetX,width)-offsetX)*keep;
+    const shiftY=(openingOffset(offsetY,height)-offsetY)*keep;
+    const scale=automaticScale*zoom;
+    return {
+      scale,
+      x:middleX+panX+shiftX*zoom-centerX*scale,
+      y:middleY+panY+shiftY*zoom+centerY*scale,
+    };
+  }
   function paint() {
     if(disposed)return;
     const f=primeConstellationFrame(elapsed,limit);
     paintedUntil=f.visibleLimit;
     const dpr=canvas.width/width;
     g.setTransform(dpr,0,0,canvas.height/height,0,0);
-    const {minX,maxX,minY,maxY,x,y}=coords;
-    const w=Math.max(1,maxX-minX),h=Math.max(1,maxY-minY);
-    const approach=Math.min(1,elapsed/7000);
-    const finalX=(minX+maxX)/2,finalY=(minY+maxY)/2;
-    const camera=(motion.matches?1:f.zoom*(1+5*(1-approach)**2))*zoom;
-    const s=Math.min(width*.83/w,height*.76/h)*camera;
-    map={scale:s,x:width/2+panX-s*(x[1]+(finalX-x[1])*approach),y:height*.48+panY+s*(y[1]+(finalY-y[1])*approach)};
-    const px=(n:number)=>map.x+x[n]*s,py=(n:number)=>map.y-y[n]*s;
+    map=cameraFor(f);
+    const s=map.scale;
     const backdrop=g.createRadialGradient(width*.51,height*.46,0,width*.51,height*.46,Math.hypot(width,height)*.58);
     backdrop.addColorStop(0,'#101d38');backdrop.addColorStop(.57,'#070e21');backdrop.addColorStop(1,'#020409');
     g.fillStyle=backdrop;g.fillRect(0,0,width,height);
-    const has=(n:number)=>px(n)>=-4&&px(n)<=width+4&&py(n)>=-4&&py(n)<=height+4;
+    const nearArt=(n:number)=>intersectsArt(px(n),py(n),4,true);
     if(checked('guide')){
       g.strokeStyle='#6789ae66';g.lineWidth=1;g.beginPath();g.moveTo(0,map.y);g.lineTo(width,map.y);g.moveTo(map.x,0);g.lineTo(map.x,height);g.stroke();
       g.fillStyle='#b9cbe2';g.font='12px system-ui';g.fillText('+X →   +Y ↑',12,height-16);
     }
     if(checked('composites')){
-      if(compositeContext&&f.visibleLimit>2000){
+      if(compositeContext&&usesCompositeImage(f.visibleLimit)){
         const pw=canvas.width, ph=canvas.height;
         if(!compositePixels||compositeLayer.width!==pw||compositeLayer.height!==ph){
           compositeLayer.width=pw;compositeLayer.height=ph;
@@ -106,8 +176,9 @@ export function mountPrimeConstellation(host:HTMLElement) {
         const rgba=compositePixels.data, dy=ph/height;
         rgba.fill(0);
         for(let n=4;n<=f.visibleLimit;n++)if(data.kinds[n]===COMPOSITE){
-          const ix=Math.floor(px(n)*dpr),iy=Math.floor(py(n)*dy);
-          if(ix<0||ix>=pw||iy<0||iy>=ph)continue;
+          const x0=px(n),y0=py(n);
+          if(!compositeVisible(x0,y0,true))continue;
+          const ix=Math.floor(x0*dpr),iy=Math.floor(y0*dy);
           const offset=(iy*pw+ix)*4;
           rgba[offset]=120;rgba[offset+1]=145;rgba[offset+2]=176;rgba[offset+3]=117;
         }
@@ -115,28 +186,29 @@ export function mountPrimeConstellation(host:HTMLElement) {
         g.drawImage(compositeLayer,0,0,width,height);
       }else{
         g.fillStyle='#7891b05b';
-        for(let n=4;n<=f.visibleLimit;n++)if(data.kinds[n]===COMPOSITE&&has(n))g.fillRect(px(n),py(n),1,1);
+        for(let n=4;n<=f.visibleLimit;n++)if(data.kinds[n]===COMPOSITE&&compositeVisible(px(n),py(n),false))g.fillRect(px(n),py(n),1,1);
       }
     }
     const showPrimes=checked('primes'),showTwins=checked('twins');
-    const radius=cap(s*.115,.58,2.25);
+    const radius=primeRadius(),halo=radius*HALO_SCALE,square=radius<1.05;
     let visibleCount=0, painted=0;
     for(const n of data.primes){if(n>f.visibleLimit)break;visibleCount++;}
     // The soft halo and core are concentric at exactly the same mathematical coordinate.
     for(let pass=0;pass<2;pass++)for(let gold=0;gold<2;gold++){
       g.fillStyle=pass===0?(gold?'#f4c7752b':'#84acfe25'):(gold?'#ffe3a0':'#d7ecff');
-      const r=pass===0?radius*2.9:radius;
+      const r=pass===0?halo:radius;
       for(let i=0;i<visibleCount;i++){
         const n=data.primes[i], twin=Boolean(data.twins[n])&&showTwins;
-        if((!showPrimes&&!twin)||Number(twin)!==gold||!has(n))continue;
-        if(pass===1)painted++;
+        if((!showPrimes&&!twin)||Number(twin)!==gold)continue;
         const x0=px(n),y0=py(n);
-        if(radius<1.05)g.fillRect(x0-r,y0-r,2*r,2*r);
+        if(!intersectsArt(x0,y0,halo,square))continue;
+        if(pass===1)painted++;
+        if(square)g.fillRect(x0-r,y0-r,2*r,2*r);
         else {g.beginPath();g.arc(x0,y0,r,0,Math.PI*2);g.fill();}
       }
     }
     const latest=data.primes[visibleCount-1];
-    if(!motion.matches&&state!=='finished'&&latest&&(showPrimes||(showTwins&&data.twins[latest]))&&has(latest)){
+    if(!motion.matches&&state!=='finished'&&latest&&(showPrimes||(showTwins&&data.twins[latest]))&&intersectsArt(px(latest),py(latest),halo,square)){
       const x0=px(latest),y0=py(latest),r=7+radius*3;
       const bloom=g.createRadialGradient(x0,y0,0,x0,y0,r);
       bloom.addColorStop(0,'#f7eece99');bloom.addColorStop(1,'#91c9ff00');g.fillStyle=bloom;g.fillRect(x0-r,y0-r,r*2,r*2);
@@ -145,13 +217,13 @@ export function mountPrimeConstellation(host:HTMLElement) {
       g.fillStyle='#cbdaf5';g.font='10px system-ui';
       let labels=0;
       const labelBounds=new Set<string>();
-      for(let n=1;n<=f.visibleLimit&&labels<225;n++) if(has(n)&&(data.kinds[n]===PRIME?(showPrimes||(showTwins&&data.twins[n])):n===1||checked('composites'))){
+      for(let n=1;n<=f.visibleLimit&&labels<225;n++) if(nearArt(n)&&(data.kinds[n]===PRIME?(showPrimes||(showTwins&&data.twins[n])):n===1||checked('composites'))){
         const key=`${Math.floor(px(n)/33)},${Math.floor(py(n)/14)}`;
         if(labelBounds.has(key))continue;
         labelBounds.add(key);g.fillText(String(n),px(n)+4,py(n)-4);labels++;
       }
     }
-    if(selected>0&&selected<=f.visibleLimit&&has(selected)){
+    if(selected>0&&selected<=f.visibleLimit&&nearArt(selected)){
       g.beginPath();g.strokeStyle='#f3d291';g.lineWidth=1.3;g.arc(px(selected),py(selected),Math.max(5,radius*2),0,2*Math.PI);g.stroke();
     }
     get('title').style.opacity=String(f.titleOpacity);
@@ -170,6 +242,8 @@ export function mountPrimeConstellation(host:HTMLElement) {
     if(rect.width<=0||rect.height<=0)return;
     const nextW=Math.round(rect.width*ratio),nextH=Math.round(rect.height*ratio);
     width=rect.width;height=rect.height;
+    const style=getComputedStyle(stage);
+    corner=Math.max(0,parseFloat(style.borderTopLeftRadius)-parseFloat(style.borderLeftWidth));
     if(canvas.width!==nextW||canvas.height!==nextH){canvas.width=nextW;canvas.height=nextH;}
     paint();
   }
@@ -206,16 +280,25 @@ export function mountPrimeConstellation(host:HTMLElement) {
   }
   function reset(){zoom=1;panX=0;panY=0;paint();}
   function selectPoint(cx:number,cy:number){
+    if(cx>=width||cy>=height||clippedByArt(cx,cy,0,false))return;
     let nearest=0,best=144;
     const showPrimes=checked('primes'),showTwins=checked('twins'),showComposites=checked('composites');
+    const radius=primeRadius(),halo=radius*HALO_SCALE,square=radius<1.05;
+    const imageLayer=usesCompositeImage(paintedUntil);
+    const click={x:cx,y:cy};
     for(let n=2;n<=paintedUntil;n++){
-      if(data.kinds[n]===PRIME?!(showPrimes||showTwins&&data.twins[n]):!showComposites)continue;
-      const dx=map.x+coords.x[n]*map.scale-cx,dy=map.y-coords.y[n]*map.scale-cy,dist=dx*dx+dy*dy;
-      if(dist<best){best=dist;nearest=n;}
+      const x0=px(n),y0=py(n),dx=x0-cx,dy=y0-cy,dist=dx*dx+dy*dy;
+      if(dist>=best)continue;
+      if(data.kinds[n]===PRIME){
+        if(!(showPrimes||showTwins&&data.twins[n])||!intersectsArt(x0,y0,halo,square))continue;
+        // Padding makes small stars easier to pick. For a clipped star, use
+        // only the part of its normal halo that is actually on the canvas.
+        if(clippedByArt(x0,y0,halo,square)&&(square?Math.abs(dx)>=halo||Math.abs(dy)>=halo:dist>=halo*halo))continue;
+      }else if(!showComposites||!compositeVisible(x0,y0,imageLayer,click))continue;
+      best=dist;nearest=n;
     }
     if(nearest)details(nearest);
   }
-  type Point={x:number;y:number};
   const contacts=new Map<number,Point>();
   let dragged=false, movedAt:Point={x:0,y:0};
   const point=(e:PointerEvent)=>({x:e.offsetX,y:e.offsetY});
