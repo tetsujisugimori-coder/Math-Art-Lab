@@ -13,7 +13,7 @@ test('021 built Pages artifact remains drawable when 002 cannot initialize WebGL
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('./');
   await expect(page.getByRole('alert')).toContainText(/WebGL/i);
   const picker=page.locator('#experiment');
-  await expect(picker.locator('option')).toHaveCount(20);
+  await expect(picker.locator('option')).toHaveCount(21);
   await picker.selectOption('prime-constellation');
   const root=page.locator('[data-prime-atlas]');
   await expect(root).toHaveAttribute('data-state','finished');

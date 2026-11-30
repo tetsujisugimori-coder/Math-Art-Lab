@@ -1,3 +1,4 @@
+import {mountBezierLoom} from './bezier-loom-view';
 import {mountPrimeConstellation} from './prime-constellation-view';
 import {mountApollonianBloom} from './apollonian-bloom-view';
 import {mountModularHeart} from './modular-heart-view';
@@ -33,7 +34,8 @@ select.add(new Option('018 · 黄金比の星屑','penrose'));
 select.add(new Option('019 · 余りが描く心臓','modular-heart'));
 select.add(new Option('020 · 無限に咲く円の花','apollonian-bloom'));
 select.add(new Option('021 · 素数の星図','prime-constellation'));
-const mounts={fractal:mountFractal,harmonograph:mountHarmonograph,garden:mountGarden,knot:mountKnot,lorenz:mountLorenz,twins:mountTwins,wave:mountWave,flow:mountFlowField,reaction:mountReactionDiffusion,fourier:mountFourier,voronoi:mountVoronoi,sand:mountSand,ripple:mountRipple,cobweb:mountCobweb,segregation:mountSegregation,cooperation:mountCooperation,penrose:mountPenrose,"modular-heart":mountModularHeart,"apollonian-bloom":mountApollonianBloom,"prime-constellation":mountPrimeConstellation};
+select.add(new Option('022 · 曲線の織り機','bezier-loom'));
+const mounts={fractal:mountFractal,harmonograph:mountHarmonograph,garden:mountGarden,knot:mountKnot,lorenz:mountLorenz,twins:mountTwins,wave:mountWave,flow:mountFlowField,reaction:mountReactionDiffusion,fourier:mountFourier,voronoi:mountVoronoi,sand:mountSand,ripple:mountRipple,cobweb:mountCobweb,segregation:mountSegregation,cooperation:mountCooperation,penrose:mountPenrose,"modular-heart":mountModularHeart,"apollonian-bloom":mountApollonianBloom,"prime-constellation":mountPrimeConstellation,"bezier-loom":mountBezierLoom};
 let dispose:()=>void=()=>{};
 
 function displayMountError(error:unknown) {
