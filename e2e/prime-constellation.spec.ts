@@ -149,17 +149,73 @@ test('021 real-time 1× playback completes without clock injection',async({page}
 });
 
 test('021 tab return pauses time; switching releases canvas and scheduling',async({page})=>{
-  await page.clock.install();await page.goto('./');await page.locator('#experiment').selectOption('prime-constellation');
-  const root=page.locator(work);await page.locator('#prime-play').click();await page.clock.runFor(350);
-  const before=await root.getAttribute('data-elapsed');
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));});
-  await page.clock.runFor(3000);await expect(root).toHaveAttribute('data-elapsed',before!);
-  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
-  await page.clock.runFor(230);expect(Number(await root.getAttribute('data-elapsed'))).toBeGreaterThan(Number(before));
-  const detached=await root.elementHandle();await page.locator('#experiment').selectOption('apollonian-bloom');
-  const frames=await detached!.getAttribute('data-renders');
+  const start=new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({time:start});await page.goto('./');
+  await page.locator('#experiment').selectOption('prime-constellation');
+  const root=await page.locator(work).elementHandle();
+  if(!root)throw new Error('021 atlas not mounted');
+  await page.clock.pauseAt(start.getTime()+60_000);
+
+  // Track only the callback synchronously registered by the play control.
+  // Other browser tasks and the newly selected work are not counted.
+  const probe=await root.evaluateHandle(node=>{
+    const atlas=node as HTMLElement;
+    const request=window.requestAnimationFrame.bind(window);
+    const cancel=window.cancelAnimationFrame.bind(window);
+    let starting=false,animation:FrameRequestCallback|undefined,runs=0;
+    const pending=new Set<number>();
+    window.requestAnimationFrame=callback=>{
+      if(starting&&!animation)animation=callback;
+      if(callback!==animation)return request(callback);
+      const id=request(time=>{pending.delete(id);runs++;callback(time);});
+      pending.add(id);return id;
+    };
+    window.cancelAnimationFrame=id=>{pending.delete(id);cancel(id);};
+    const read=()=>({elapsed:Number(atlas.dataset.elapsed),renders:Number(atlas.dataset.renders),pending:pending.size,runs});
+    starting=true;
+    try{atlas.querySelector<HTMLButtonElement>('#prime-play')!.click();}finally{starting=false;}
+    const repaint=()=>{
+      // Sample the model via an ordinary synchronous paint, not the older
+      // frame's potentially throttled DOM value.
+      atlas.querySelector('#prime-labels')!.dispatchEvent(new Event('change'));
+      return read();
+    };
+    return {read,repaintSample(){const before=read();return {before,after:repaint()};},visibility(hidden:boolean){
+      const before=hidden?repaint():read();
+      Object.defineProperty(document,'hidden',{configurable:true,value:hidden});
+      document.dispatchEvent(new Event('visibilitychange'));
+      return {before,after:read()};
+    }};
+  });
+  await page.clock.runFor(350);
+  const hidden=await probe.evaluate(p=>p.visibility(true));
+  expect(hidden.before.elapsed).toBeGreaterThan(0);
+  expect(hidden.before.pending).toBe(1);
+  expect(hidden.after).toEqual({...hidden.before,pending:0});
+  // A ResizeObserver may repaint independently of the playback scheduler.
+  // Check the exact elapsed value and tracked callback state, not the total
+  // paint count across processes or synthetic visibility transitions.
+  const held={elapsed:hidden.after.elapsed,pending:0,runs:hidden.after.runs};
+  await page.clock.runFor(3000);
+  const sample=await probe.evaluate(p=>p.repaintSample());
+  expect(sample.before).toMatchObject(held);
+  expect(sample.after).toEqual({...sample.before,renders:sample.before.renders+1});
+
+  const shown=await probe.evaluate(p=>p.visibility(false));
+  expect(shown.before).toMatchObject(held);
+  expect(shown.after).toEqual({...shown.before,pending:1});
+  await page.clock.runFor(230);
+  const resumed=await probe.evaluate(p=>p.read());
+  expect(resumed.elapsed).toBeGreaterThan(held.elapsed);
+  expect(resumed.elapsed-held.elapsed).toBeLessThanOrEqual(230);
+  expect(resumed.runs).toBeGreaterThan(held.runs);
+  expect(resumed.renders).toBeGreaterThan(shown.after.renders);
+
+  await page.locator('#experiment').selectOption('apollonian-bloom');
+  const detached=await probe.evaluate(p=>p.read());
+  expect(detached.pending).toBe(0);
   await page.clock.runFor(2000);await page.setViewportSize({width:375,height:850});
-  expect(await detached!.getAttribute('data-renders')).toBe(frames);
+  expect(await probe.evaluate(p=>p.read())).toEqual(detached);
 });
 
 test('021 touch-emulated selection and two-times text remain usable at 375px',async({browser,baseURL})=>{

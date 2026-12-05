@@ -1,5 +1,11 @@
 # Math-Art-Lab 開発・研究記録
 
+## 2026-11-30 JST — 第022作「曲線の織り機」
+
+[企画 Issue #63](https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/63)。統合版 `448c8356e6c94b801cf907cabda4dd296cbffe0c` を基準に専用ブランチで制作。ド・カステリョー法による三次ベジェ曲線をCanvas 2Dで描画し、織り模様、補間3段、制御点編集、12秒の再生と手動観察を追加した。第021作の公開工程と分離。
+
+実行環境はWork Cloud（Debian 13、Node.js 24.22.3）。単体445件、型検査、ビルド、ChromiumとWebKitで開発版の対象回帰12件・Pages向けビルドの対象回帰8件を確認。Chromiumは158、WebKitはPlaywrightの26.0（r2248）。実機のタッチとSafariは未検証。標準ブラウザーの取得／起動制約に対応するため、ローカル確認だけ個別の実行パスと不足ライブラリを補った。依存・CI設定は既存構成を使用。[作品文書](docs/bezier-loom/README.md)。
+
 ## 2026-11-28 JST — 第021作「素数の星図」
 
 main `4f84db018c3bd2f371cc66bffdd89a88bcb62b32` を基準に、[Issue #61](https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/61) の作品を専用ブランチで実装。Canvas 2D、三配置、15秒の作品時計、四段階教材。PR #60の公開構成、依存・lockfile・workflowは変更しない。登録数19→20に伴う既存の厳密なメニュー件数だけ更新した。詳細は[作品文書](docs/prime-constellation/README.md)。正式CIはDraft PR作成で自動起動するため、予算と承認条件は局所試験とは別に審査する。

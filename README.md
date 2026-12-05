@@ -1,5 +1,9 @@
 # Math-Art-Lab
 
+## Experiment 022: 曲線の織り機（Bézier Loom）
+
+作品メニュー「022」で、4つの点から曲線が生まれる様子を12秒の織り模様で鑑賞できます。制御点と割合 t を動かし、3点→2点→1点の補間を観察します。[数理・鑑賞・再現手順](docs/bezier-loom/README.md)。
+
 ## Experiment 021: 素数の星図（Constellation of Primes）
 
 作品メニュー「021」で、1万までの整数から素数が灯り、15秒で星図が現れます。ウラムの螺旋・極座標螺旋・整数格子を切り替え、双子素数や篩を観察できます。[数理・鑑賞・再現手順](docs/prime-constellation/README.md)。
