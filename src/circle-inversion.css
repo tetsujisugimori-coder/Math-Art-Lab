@@ -1,0 +1,46 @@
+.inversion {
+  max-width: 1320px;
+  margin: auto;
+  padding: 20px clamp(14px, 3vw, 36px) 44px;
+  background: #101d2a;
+  color: #ecf1f5;
+}
+.inversion h1 {
+  margin: .15em 0;
+  font: 500 clamp(2rem, 6vw, 4.1rem)/1.15 Georgia, "Yu Mincho", serif;
+  color: #ffdcb5;
+}
+.inversion-series { color: #8fe1dd; letter-spacing: .08em; }
+.inversion-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); gap: 20px; }
+.inversion-plots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: start; }
+.inversion figure, .inversion aside {
+  min-width: 0;
+  margin: 0;
+  background: #162737;
+  border: 1px solid #466376;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.inversion figure figcaption { padding: 10px 12px; color: #8fe1dd; }
+.inversion figure:nth-child(2) figcaption { color: #ffca91; }
+.inversion figcaption span { display: block; color: #d6e0e7; font-size: .9em; }
+.inversion canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.inversion-key { grid-column: 1 / -1; margin: 0; color: #c5d5df; font-size: .9em; }
+.inversion aside { padding: 14px; }
+.inversion aside label { display: block; margin-top: 12px; }
+.inversion aside label:first-child { margin-top: 0; }
+.inversion output { color: #8fe1dd; font-variant-numeric: tabular-nums; }
+.inversion select, .inversion input[type="range"] { width: 100%; min-height: 36px; accent-color: #75e2db; }
+.inversion select, .inversion button { background: #213d51; color: #fff; border: 1px solid #6b8796; border-radius: 6px; padding: 6px 10px; }
+.inversion button { min-height: 44px; }
+.inversion button:disabled { opacity: .65; }
+.inversion :focus-visible { outline: 2px solid #ffc07b; outline-offset: 2px; }
+.inversion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.inversion #inversion-result { color: #ffca91; font-variant-numeric: tabular-nums; }
+@media (max-width: 790px) {
+  .inversion-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 450px) {
+  .inversion-plots { gap: 8px; }
+  .inversion figure figcaption { padding: 8px; }
+}
