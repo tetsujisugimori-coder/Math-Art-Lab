@@ -1,5 +1,9 @@
 # Math-Art-Lab
 
+## Experiment 023: 円の鏡（Circle Inversion）
+
+原像と反転像を並べ、原点を通る円が直線に変わる境界を観察します。距離と半径を操作でき、12秒の演出でも比較できます。[数理・操作・再現手順](docs/circle-inversion/README.md)。
+
 ## Experiment 022: 曲線の織り機（Bézier Loom）
 
 作品メニュー「022」で、4つの点から曲線が生まれる様子を12秒の織り模様で鑑賞できます。制御点と割合 t を動かし、3点→2点→1点の補間を観察します。[数理・鑑賞・再現手順](docs/bezier-loom/README.md)。
