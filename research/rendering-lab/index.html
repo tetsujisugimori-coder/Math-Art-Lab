@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eeece2">
+  <title>数式アート描画研究室 | Math Art Rendering Lab</title>
+</head>
+<body>
+  <header class="entry">
+    <p class="identity">MATH ART LAB <span>／</span> 描画研究室</p>
+    <h1>同じ式、違う光。</h1>
+    <p class="intro">一つの数式から描いた基準線に、色や光を重ねる。装飾の強度と描画方式を変え、形の見え方を比べられます。</p>
+  </header>
+  <main>
+    <section class="studio" aria-label="描画比較">
+      <div class="bar">
+        <label>素材<select id="material"></select></label>
+        <label>描画方式<select id="renderer"></select></label>
+        <output id="formula"></output>
+      </div>
+      <div id="levels" class="levels" role="group" aria-label="装飾の段階"></div>
+      <div class="comparison">
+        <figure><figcaption><span>基準線</span><small>Canvas 2D · L0</small></figcaption><div id="reference" class="surface"></div></figure>
+        <figure><figcaption><span>比較描画</span><small id="candidate-name"></small></figcaption><div id="candidate" class="surface" aria-busy="false"></div></figure>
+      </div>
+      <p class="status" id="status" role="status"></p>
+      <div class="bar operations">
+        <button type="button" id="motion" aria-pressed="false">再生</button>
+        <button type="button" id="save-image">画像保存</button>
+        <button type="button" id="save-settings">設定JSON</button>
+        <label class="load-label" for="load-settings">設定を読む<input id="load-settings" type="file" accept=".json,application/json"></label>
+        <button type="button" id="reset">初期状態</button>
+      </div>
+      <details open>
+        <summary>効果を一つずつ試す</summary>
+        <p class="hint">L0から一つだけ選ぶと単独効果を確認できます。「変位」は比較側の曲線を動かします。</p>
+        <label class="strength">装飾強度 <output id="strength-value"></output><input type="range" id="strength" min="0" max="2" step="0.05"></label>
+        <div class="effects" id="effects"></div>
+      </details>
+    </section>
+    <section id="rendered" class="still-section" hidden aria-labelledby="still-title">
+      <h2 id="still-title">Blenderで制作した静止画</h2>
+      <p>共通の点列から立体の管を作り、材質と照明を比較しました。</p>
+      <div id="stills" class="stills"></div>
+    </section>
+  </main>
+  <script type="module" src="/main.mjs"></script>
+</body>
+</html>
