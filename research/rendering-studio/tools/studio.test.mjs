@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { geometry, project, SEGMENTS, shapes, TAU } from '../geometry.mjs';
-import { presets, settingsFor, validate } from '../presets.mjs';
+import { availableEffects, presets, settingsFor, validate } from '../presets.mjs';
 import { transfers } from '../transfers.mjs';
 import { createPrimeDataset } from '../../../src/prime-constellation.ts';
 import { constructBezier, loomPresets } from '../../../src/bezier-loom.ts';
@@ -61,8 +61,15 @@ test('all current preset and shape pairs serialize through the versioned contrac
   for(const id of Object.keys(presets)) for (const shape of Object.keys(shapes)) {
     const s=settingsFor(id,shape);
     assert.deepEqual(validate(JSON.parse(JSON.stringify(s))),s);
-    assert.deepEqual(validate({...s,stack:[['trail',.7],['vignette',0]]}).stack,[['trail',.7],['vignette',0]]);
+    const stack = [[shape==='sky'?'glow':'trail',.7],['vignette',0]];
+    assert.deepEqual(validate({...s,stack}).stack,stack);
   }
+});
+
+test('point-only material excludes curve effects from both its choices and settings',()=>{
+  const s=settingsFor('cosmic','sky');
+  assert.deepEqual(Object.keys(availableEffects(s.shape)),['glow','rays','vignette']);
+  for (const id of ['particles','trail','aberration']) assert.throws(()=>validate({...s,stack:[[id,.8]]}),/素材/);
 });
 
 test('invalid, unsupported and abusive configuration values are rejected',()=>{

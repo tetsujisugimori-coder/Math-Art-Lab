@@ -102,10 +102,12 @@ const d = points => points.map(([x,y],i) => `${i?'L':'M'}${x.toFixed(2)} ${y.toF
 const trace = (points,color,width,attrs='') => `<path d="${d(points)}" fill="none" stroke="${color}" stroke-width="${width}" ${attrs}/>`;
 const disc = (x,y,r,color) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
 
-export function vector(model,s,time) {
+export function vector(model,s,time,glint) {
   const [bg,ink,shade] = presets[s.preset].colors;
   const color = s.background === 'pale' ? '#eee4ce' : s.background === 'obsidian' ? '#151b1b' : bg;
   const light = s.light === 'right' ? '83%' : s.light === 'left' ? '20%' : '38%';
+  const lightHeight = s.light === 'right' ? '79%' : s.light === 'left' ? '23%' : '29%';
+  const glintColor = s.preset === 'ink' ? '#30261d' : '#fff0ba';
   const grad = s.preset === 'glass' ? ['#54bac3','#defef3','#6167b0','#ffc481','#70ccb9'] : [shade,ink,'#fff2bc',shade,ink];
   const width = 1.5+12*s.strength;
   const grain = s.preset === 'silk' ? '<path d="M0 1h5m-3 2v3M4 4h4" stroke="#b9d2bd" stroke-opacity=".25"/>'
@@ -113,7 +115,9 @@ export function vector(model,s,time) {
   const defs = `<defs><linearGradient id="metal" x1="${light}" y1="0" x2="99%" y2="100%">${grad.map((c,i)=>`<stop offset="${i/4}" stop-color="${c}"/>`).join('')}</linearGradient>
     <pattern id="grain" patternUnits="userSpaceOnUse" width="8" height="8">${grain}</pattern>
     <filter id="soft" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="4"/></filter>
-    <radialGradient id="shade"><stop offset=".3" stop-color="#07111b" stop-opacity="0"/><stop offset="1" stop-color="#07111b" stop-opacity=".8"/></radialGradient></defs>`;
+    <radialGradient id="shade"><stop offset=".3" stop-color="#07111b" stop-opacity="0"/><stop offset="1" stop-color="#07111b" stop-opacity=".8"/></radialGradient>
+    <radialGradient id="studio-light-wash" cx="${light}" cy="${lightHeight}" r="70%"><stop offset="0" stop-color="#fff1ce" stop-opacity=".18"/><stop offset="1" stop-color="#fff1ce" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glint"><stop offset="0" stop-color="${glintColor}" stop-opacity=".72"/><stop offset="1" stop-color="${glintColor}" stop-opacity="0"/></radialGradient></defs>`;
   let shapes = '';
   model.paths.forEach((points,i) => {
     if (((s.shape === 'loom' || s.shape === 'mirror') && i === 0) || s.strength === 0) {
@@ -148,5 +152,6 @@ export function vector(model,s,time) {
       shapes += disc(a+Math.sin(i*5)*13*v,b+Math.cos(i*3)*13*v,.7+i%4*.3,'#e5cf9d91');
     }
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${defs}<rect width="640" height="640" fill="${color}"/><rect width="640" height="640" fill="url(#grain)"/><rect x="22.5" y="22.5" width="595" height="595" fill="none" stroke="#a9976b" stroke-opacity=".5"/>${shapes}</svg>`;
+  if (glint) shapes += disc(glint[0],glint[1],s.shape==='sky'?7:14,'url(#glint)');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${defs}<rect width="640" height="640" fill="${color}"/><rect width="640" height="640" fill="url(#studio-light-wash)"/><rect width="640" height="640" fill="url(#grain)"/><rect x="22.5" y="22.5" width="595" height="595" fill="none" stroke="#a9976b" stroke-opacity=".5"/>${shapes}</svg>`;
 }

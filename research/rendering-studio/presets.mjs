@@ -2,6 +2,10 @@ import { shapes } from './geometry.mjs';
 import { transfers } from './transfers.mjs';
 
 export const effects = { glow: '発光', particles: '粒子', trail: '残像', aberration: '色収差', rays: '光芒', vignette: '周辺減光' };
+const curveEffects = new Set(['particles','trail','aberration']);
+export function availableEffects(shape) {
+  return shape === 'sky' ? Object.fromEntries(Object.entries(effects).filter(([id])=>!curveEffects.has(id))) : effects;
+}
 export const backdrops = { original: '材質の背景', pale: '生成り', obsidian: '墨色' };
 export const lights = { original: '作品の照明', left: '左上から', right: '右下から' };
 export const engines = { canvas: 'Canvas 2D', svg: 'SVG', webgl: 'WebGL' };
@@ -38,5 +42,6 @@ export function validate(value) {
     throw new Error('設定の形式、値、またはバージョンを確認してください。');
   }
   const { version, preset, presetVersion, shape, variant, renderer, strength, background, light, stack } = value;
+  if (stack.some(([id])=>!Object.hasOwn(availableEffects(shape),id))) throw new Error('この素材で使えない効果が含まれています。');
   return { version, preset, presetVersion, shape, variant, renderer, strength, background, light, stack: stack.map(x => [...x]) };
 }

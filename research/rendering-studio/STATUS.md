@@ -87,7 +87,9 @@ Canvas墨とWebGL硝子を、ギャラリアの別Chromiumプロセスで同時�
 | AC | PARTIAL | ローカル試験、固定候補、証拠目録。正式CIと承認済み長期保全はHOLD |
 | AD | HOLD | 第1次、第2次、工房MVPを研究候補として提示。限定マージ・本番公開には別の受入が必要 |
 
-既存製品ファイルの差分はゼロ。既存テストの並列実行では4件タイムアウトし、ワーカー1の同条件アサーションで36ファイル・452件がPASS。既存製品ビルドはPASS。研究数理・設定は4件PASS。基準mainのルートに `LICENSE` / `COPYING` は観測されなかった。外部依存を追加していない。正式な公開配布条件は所有者判断。 [既存回帰の原票](evidence/trials/original-production-regression.json) · [Chromium操作証拠](evidence/chromium-04/) · [Windows WebKit操作証拠](evidence/webkit-04/)
+既存製品ファイルの差分はゼロ。既存テストの並列実行では4件タイムアウトし、ワーカー1の同条件アサーションで36ファイル・452件がPASS。既存製品ビルドはPASS。研究数理・設定は5件PASS。基準mainのルートに `LICENSE` / `COPYING` は観測されなかった。外部依存を追加していない。正式な公開配布条件は所有者判断。 [既存回帰の原票](evidence/trials/original-production-regression.json) · [Chromium操作証拠](evidence/chromium-07/) · [Windows WebKit操作証拠](evidence/webkit-07/)
+
+初回固定候補の独立審査では、021に曲線向け効果を設定できても表示が変わらないことを確認した。対象素材に対応した効果だけを選べるようにし、設定JSONに同じ検証を適用した。SVGの照明と、021を含む点群の再生でも変化を確認する試験を追加した。GPU性能と30分の記録は初回候補の実測。素材021・SVGの変更後も記録済みの測定値を再ラベルせず保持する。 [初回審査](evidence/independent-d14d824.json) · [初回の指摘](evidence/trials/point-material-effect-01.json)
 
 ## 転用候補と受入境界
 

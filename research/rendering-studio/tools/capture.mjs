@@ -113,6 +113,29 @@ try {
     assert.equal(new Set(comparisons.map(r=>r.art)).size,6);
     return comparisons;
   });
+  await check('point-material-effect-constraints',async()=>{
+    await page.goto(html('circle','gold')); await ready(page);
+    await select(page,'effect','trail'); await page.locator('#solo').click();
+    const setting=JSON.parse(await download(page,'#save',resolve(out,'test-point-constraint.json')));
+    await select(page,'shape','sky');
+    assert.match(await page.locator('#status').textContent(),/残像/);
+    assert.equal(await page.locator('#stack li').count(),0);
+    assert.deepEqual(await page.locator('#effect option').evaluateAll(els=>els.map(e=>e.value)),['glow','rays','vignette']);
+    await page.locator('#load').setInputFiles({name:'unsupported.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...setting,shape:'sky'}))});
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('読込み失敗'));
+    assert.equal(await page.locator('#shape').inputValue(),'sky');
+    return {selectable:['glow','rays','vignette'],unsupportedImportRejected:true};
+  });
+  await check('svg-light-and-motion',async()=>{
+    await page.goto(html('sky','cosmic','svg')); await ready(page);
+    const optical=hash(await shot(page,'#art'));
+    await select(page,'light','right');
+    assert.notEqual(hash(await shot(page,'#art')),optical);
+    await page.locator('#play').click();
+    await page.waitForSelector('#art circle[fill="url(#glint)"]');
+    await page.locator('#play').click();
+    return {pointMotion:true,lightPixelsChanged:true};
+  });
   await check('gpu-runtime-loss-and-release',async()=>{
     await select(page,'renderer','webgl');
     assert.equal(await actual(page),'webgl');

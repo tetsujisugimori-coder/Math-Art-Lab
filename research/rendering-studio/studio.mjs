@@ -1,6 +1,6 @@
 import { SIZE, geometry, project, shapes } from './geometry.mjs';
 import { transfers } from './transfers.mjs';
-import { backdrops, effects, engines, lights, presets, settingsFor, validate } from './presets.mjs';
+import { availableEffects, backdrops, effects, engines, lights, presets, settingsFor, validate } from './presets.mjs';
 import { base, canvas, decorate, dot, paintPlate, wash } from './paint.mjs';
 import { gpu, vector } from './adapters.mjs';
 
@@ -13,7 +13,6 @@ options(refs.renderer,engines);
 options(refs.preset,Object.fromEntries(Object.entries(presets).map(([key,{label}])=>[key,label])));
 options(refs.background,backdrops);
 options(refs.light,lights);
-options($('effect'),effects);
 
 const works = [
   ['ink','circle','墨の環','単位円と筆圧'], ['silk','lissajous','夜の織り目','リサージュ曲線と金糸'],
@@ -24,7 +23,7 @@ const works = [
 const baseline = canvas(), plate = canvas(), output = canvas(), backdrop = canvas();
 const host = $('art');
 $('base').append(baseline);
-let s = settingsFor(), model, artGpu, svgText = '', actual = '', playing = false, started = 0, time = 0, raf = 0;
+let s = settingsFor(), model, motionTrack, artGpu, svgText = '', actual = '', playing = false, started = 0, time = 0, raf = 0;
 let lastFrame = 0, appliedShape = '', gpuFailure = '', closed = false, exported = 0;
 let hasReducedPreference = false;
 $('reduce').checked = reduced.matches;
@@ -63,21 +62,23 @@ function setAdapter() {
 function draw() {
   if (closed) return;
   const t = time;
+  const glint = t > 0 && s.strength > 0 && motionTrack.length
+    ? motionTrack[Math.floor((t*.18%1)*(motionTrack.length-1))] : null;
   if (actual === 'svg') {
-    svgText = vector(model,s,t);
+    svgText = vector(model,s,t,glint);
     host.innerHTML = svgText;
   } else {
     const ctx = output.getContext('2d');
     ctx.drawImage(plate,0,0);
     decorate(ctx,model,s,t);
-    if (t > 0 && s.shape !== 'sky' && s.strength > 0) {
-      const points = model.paths.at(-1);
-      const [x,y] = points[Math.floor((t*.18%1)*(points.length-1))];
-      const halo = ctx.createRadialGradient(x,y,0,x,y,14);
+    if (glint) {
+      const [x,y] = glint;
+      const radius = s.shape === 'sky' ? 7 : 14;
+      const halo = ctx.createRadialGradient(x,y,0,x,y,radius);
       const ink = s.preset === 'ink';
       halo.addColorStop(0,ink ? '#30261d99' : '#fff0babd');
       halo.addColorStop(1,'#00000000');
-      dot(ctx,x,y,14,halo);
+      dot(ctx,x,y,radius,halo);
     }
     artGpu?.draw(output,s,t);
   }
@@ -89,6 +90,7 @@ function update(repaint = true) {
   const key = `${s.shape}/${s.variant}`;
   if (key !== appliedShape) {
     model = project(geometry(s.shape,s.variant));
+    motionTrack = model.paths.at(-1) ?? model.points.filter(point=>point[2]);
     base(baseline.getContext('2d'),model);
     appliedShape = key;
   }
@@ -114,6 +116,10 @@ function sync() {
   $('transfer-note').hidden = !info;
   $('transfer-note').textContent = info?.note ?? '';
   options(refs.variant,info?.variants ?? []);
+  const effect = $('effect'), previous = effect.value;
+  const supported = availableEffects(s.shape);
+  options(effect,supported);
+  if (Object.hasOwn(supported,previous)) effect.value = previous;
   Object.entries(refs).forEach(([id,el])=>{ el.value = s[id]; });
   stackUI(); update();
 }
@@ -159,13 +165,18 @@ for (const [id,el] of Object.entries(refs)) el.addEventListener(id === 'strength
   } else {
     s[id] = id === 'strength' || id === 'variant' ? +el.value : el.value;
   }
-  if (id === 'shape') s.variant = 0;
+  if (id === 'shape') {
+    s.variant = 0;
+    const supported = availableEffects(s.shape);
+    const removed = s.stack.filter(([effect])=>!Object.hasOwn(supported,effect));
+    s.stack = s.stack.filter(([effect])=>Object.hasOwn(supported,effect));
+    if (removed.length) notify(`この素材で使えない効果を外しました。${removed.map(([effect])=>effects[effect]).join('・')}`);
+  }
   if (id === 'renderer') gpuFailure = '';
   if (id === 'shape' || id === 'preset') sync(); else update();
 });
 for (const [button,solo] of [['solo',true],['add',false]]) $(button).addEventListener('click',()=>{
   const id = $('effect').value;
-  if (s.shape === 'sky' && id === 'particles') { notify('素数との混同を避けるため、この素材では粒子を表示しません。'); return; }
   if (solo) s.stack = [[id,.8]];
   else if (!s.stack.some(([name])=>id===name)) s.stack.push([id,.8]);
   stackUI(); update(false);
