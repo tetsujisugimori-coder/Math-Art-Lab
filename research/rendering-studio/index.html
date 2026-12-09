@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>数式アート演出工房 — Math Art Lab</title>
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <a class="skip" href="#compare">比較展示へ</a>
+  <header class="masthead"><div class="shell mast-inner">
+    <a href="#compare" class="brand"><span aria-hidden="true">◎</span> MATH ART LAB</a>
+    <nav aria-label="工房の部屋"><a href="#compare">比較工房</a><a href="#effects">演出図鑑</a><a href="#gallery">作品ギャラリー</a><a href="#sculpture">立体造形</a><a href="review.html">作品評価</a></nav>
+  </div></header>
+  <main class="shell" id="compare">
+    <div class="intro"><div><p class="eyebrow">RENDERING STUDIO / PHASE 02</p><h1>数式アート演出工房</h1><p class="lede">ひとつの数式を、墨、金糸、金属、硝子で描く。</p></div><span class="edition">隔離研究版</span></div>
+    <section class="workbench" aria-label="描画比較">
+      <div class="selection">
+        <label>数学素材 <select id="shape"></select></label>
+        <label>描画方式 <select id="renderer"></select></label>
+        <label>材質プリセット <select id="preset"></select></label>
+        <label id="variant-label" hidden>資料の条件 <select id="variant"></select></label>
+      </div>
+      <div class="formula"><strong id="formula-title"></strong><code id="formula"></code></div>
+      <p id="transfer-note" class="transfer-note" hidden></p>
+      <div class="plates">
+        <figure><figcaption><span><i></i> 数式の原形</span><small>共通座標</small></figcaption><div id="base" class="plate" role="img" aria-label="基準表示"></div></figure>
+        <figure><figcaption><span><i></i> 演出適用後</span><small id="actual">Canvas 2D</small></figcaption><div id="art" class="plate" role="img" aria-label="演出適用後"></div></figure>
+      </div>
+      <div class="below"><p id="material-note"></p><p id="status" role="status"></p></div>
+    </section>
+    <section class="controls" id="effects">
+      <div class="room"><div class="room-head"><p class="eyebrow">MATERIAL &amp; LIGHT</p><h2>材質・質感工房</h2></div>
+        <label for="strength">材質の強度 <output id="strength-value" for="strength"></output></label><input id="strength" type="range" min="0" max="1.5" step=".01">
+        <div class="selection compact"><label>背景 <select id="background"></select></label><label>照明 <select id="light"></select></label></div>
+        <div class="playback"><button id="play" type="button" aria-pressed="false">再生</button><label><input type="checkbox" id="reduce"> 動きを軽減</label></div>
+      </div>
+      <div class="room"><div class="room-head"><p class="eyebrow">EFFECTS &amp; COMPOSITION</p><h2>演出図鑑・組立工房</h2></div>
+        <p class="room-note">一つだけ試すと、元の材質に一種類の効果を重ねられます。リストの上から合成します。</p>
+        <div class="add"><label class="sr" for="effect">効果</label><select id="effect"></select><button id="solo" type="button">一つだけ試す</button><button id="add" type="button">追加</button></div>
+        <ol id="stack" aria-label="適用中の効果"></ol>
+        <div class="exports"><button id="png" type="button">PNG保存</button><button id="svg" type="button" hidden>SVG保存</button><button id="save" type="button">設定JSON</button><label class="file-button">JSON読込み<input type="file" id="load" accept=".json,application/json"></label></div>
+      </div>
+    </section>
+    <section class="gallery" id="gallery"><div class="section-title"><p class="eyebrow">COLLECTION</p><h2>完成作品ギャラリー</h2></div>
+      <div class="gallery-grid" id="works"></div>
+    </section>
+    <section class="gallery" id="sculpture"><div class="section-title"><p class="eyebrow">SCULPTURE &amp; FILM</p><h2>《光輪》</h2><p>バラ曲線を金の管にし、背後に硝子の円環を置いた立体作品。短編二本で成長と反射を観察できます。</p></div>
+      <div class="film-grid"><figure><video controls playsinline preload="none" poster="media/aureole-growth.png" aria-label="光輪 第一幕 曲線の成長" data-film="growth"><source src="media/aureole-growth.mp4" type="video/mp4"><source src="media/aureole-growth.webm" type="video/webm"></video><figcaption>第一幕　成長</figcaption></figure><figure><video controls playsinline preload="none" poster="media/aureole-reflection.png" aria-label="光輪 第二幕 反射" data-film="reflection"><source src="media/aureole-reflection.mp4" type="video/mp4"><source src="media/aureole-reflection.webm" type="video/webm"></video><figcaption>第二幕　反射</figcaption></figure></div>
+      <p class="data-links"><a href="media/aureole.blend" download>Blender制作データ</a><a href="media/aureole-growth.mp4" download>成長 MP4</a><a href="media/aureole-reflection.mp4" download>反射 MP4</a><a href="blender/studio.py" download>再生成スクリプト</a></p>
+      <details class="film-stills"><summary>コマ送りで見る</summary><label>再生位置 <select id="film-frame"><option value="0001">第一幕　開始</option><option value="0034">第一幕　2.06秒</option><option value="0072">第一幕　4.44秒</option><option value="0081">第二幕　開始</option><option value="0120">第二幕　2.44秒</option><option value="0160">第二幕　4.94秒</option></select></label><img width="640" height="400" alt="光輪の選択したフレーム" id="film-still" loading="lazy" src="media/stills/0001.png"></details>
+    </section>
+  </main>
+  <footer class="shell"><a href="README.md">研究記録と再現手順</a><a href="iphone.html">iPhone実機試験票</a><a href="review.html">L0–L4 作品評価</a></footer>
+  <script type="module" src="iphone-log.mjs"></script>
+  <script type="module" src="studio.mjs"></script>
+  <script type="module" src="film.mjs"></script>
+</body>
+</html>

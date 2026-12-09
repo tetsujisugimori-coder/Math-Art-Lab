@@ -1,0 +1,212 @@
+{
+  "ink": {
+    "version": 1,
+    "status": "research",
+    "renderers": [
+      "canvas",
+      "svg",
+      "webgl"
+    ],
+    "shapes": [
+      "circle",
+      "line",
+      "rose",
+      "lissajous",
+      "spiral",
+      "bloom",
+      "sky",
+      "loom",
+      "mirror"
+    ],
+    "fallback": "canvas",
+    "output": [
+      "png",
+      "svg (SVG adapter)",
+      "json"
+    ],
+    "record": "README.md#材質と描画方式",
+    "id": "ink",
+    "label": "Sumi Ink · 墨",
+    "colors": [
+      "#eee2c7",
+      "#211f19",
+      "#5e5343"
+    ],
+    "material": "筆圧に連動する幅、にじみ、乾いた筆先、和紙の繊維",
+    "background": "original",
+    "light": "original",
+    "strength": 0.94,
+    "stack": [],
+    "animation": "trace",
+    "constraint": "筆跡を事前合成"
+  },
+  "silk": {
+    "version": 1,
+    "status": "research",
+    "renderers": [
+      "canvas",
+      "svg",
+      "webgl"
+    ],
+    "shapes": [
+      "circle",
+      "line",
+      "rose",
+      "lissajous",
+      "spiral",
+      "bloom",
+      "sky",
+      "loom",
+      "mirror"
+    ],
+    "fallback": "canvas",
+    "output": [
+      "png",
+      "svg (SVG adapter)",
+      "json"
+    ],
+    "record": "README.md#材質と描画方式",
+    "id": "silk",
+    "label": "Gold Thread · 金糸",
+    "colors": [
+      "#182b2a",
+      "#e5c47f",
+      "#6c3b27"
+    ],
+    "material": "経糸・緯糸の交差、方向別の刺し目と反射",
+    "background": "original",
+    "light": "original",
+    "strength": 1,
+    "stack": [],
+    "animation": "trace",
+    "constraint": "SVGでは糸を手続きパターンで近似"
+  },
+  "gold": {
+    "version": 1,
+    "status": "research",
+    "renderers": [
+      "canvas",
+      "svg",
+      "webgl"
+    ],
+    "shapes": [
+      "circle",
+      "line",
+      "rose",
+      "lissajous",
+      "spiral",
+      "bloom",
+      "sky",
+      "loom",
+      "mirror"
+    ],
+    "fallback": "canvas",
+    "output": [
+      "png",
+      "svg (SVG adapter)",
+      "json"
+    ],
+    "record": "README.md#材質と描画方式",
+    "id": "gold",
+    "label": "Polished Gold · 金",
+    "colors": [
+      "#251e16",
+      "#ffe7a3",
+      "#89511e"
+    ],
+    "material": "曲面の明暗帯と鏡面反射、粗さの細かな変化",
+    "background": "original",
+    "light": "original",
+    "strength": 1,
+    "stack": [],
+    "animation": "trace",
+    "constraint": "2Dの反射は照明の描画近似"
+  },
+  "glass": {
+    "version": 1,
+    "status": "research",
+    "renderers": [
+      "canvas",
+      "svg",
+      "webgl"
+    ],
+    "shapes": [
+      "circle",
+      "line",
+      "rose",
+      "lissajous",
+      "spiral",
+      "bloom",
+      "sky",
+      "loom",
+      "mirror"
+    ],
+    "fallback": "canvas",
+    "output": [
+      "png",
+      "svg (SVG adapter)",
+      "json"
+    ],
+    "record": "README.md#材質と描画方式",
+    "id": "glass",
+    "label": "Stained Glass · 彩硝子",
+    "colors": [
+      "#10202a",
+      "#8ce0dc",
+      "#34426e"
+    ],
+    "material": "光が透る色面、縁の反射、WebGLで背景の画面空間屈折",
+    "background": "original",
+    "light": "original",
+    "strength": 1,
+    "stack": [],
+    "animation": "trace",
+    "constraint": "屈折は画面空間の近似。実光学はBlender"
+  },
+  "cosmic": {
+    "version": 1,
+    "status": "research",
+    "renderers": [
+      "canvas",
+      "svg",
+      "webgl"
+    ],
+    "shapes": [
+      "circle",
+      "line",
+      "rose",
+      "lissajous",
+      "spiral",
+      "bloom",
+      "sky",
+      "loom",
+      "mirror"
+    ],
+    "fallback": "canvas",
+    "output": [
+      "png",
+      "svg (SVG adapter)",
+      "json"
+    ],
+    "record": "README.md#材質と描画方式",
+    "id": "cosmic",
+    "label": "Cosmic · 星雲",
+    "colors": [
+      "#100f28",
+      "#bfe4ff",
+      "#8269bc"
+    ],
+    "material": "微細な星の温度色と低輝度点、放射方向の暈",
+    "background": "original",
+    "light": "original",
+    "strength": 0.85,
+    "stack": [
+      [
+        "glow",
+        0.5
+      ]
+    ],
+    "animation": "trace",
+    "constraint": "素数配置では演出粒子を抑制"
+  }
+}
