@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="葛飾北斎の浮世絵と絵手本を、関数グラフで描く研究展示。">
+  <title>数式浮世絵工房 | Math-Art-Lab</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./studio.mjs"></script>
+</head>
+<body>
+  <a class="jump-link" href="#workbench">工房へ移動</a>
+  <header class="masthead">
+    <div class="brand">
+      <a href="../../">Math-Art-Lab</a><span>研究展示</span>
+    </div>
+    <nav aria-label="展示内">
+      <a href="#gallery">作品一覧</a>
+      <a href="#workbench">数式編集工房</a>
+      <a href="#comparison">原典・演出比較</a>
+    </nav>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="studio-title">
+      <div>
+        <p class="edition">MATHEMATICAL UKIYO-E STUDIO</p>
+        <h1 id="studio-title">数式浮世絵工房</h1>
+      </div>
+      <p>北斎の版画と絵手本から着想した七作品。<br>関数を重ね、輪郭から一枚の絵を組み立てる。</p>
+    </section>
+    <section class="exhibit" id="workbench" aria-labelledby="work-title">
+      <div class="work-heading">
+        <p id="work-label"></p>
+        <h2 id="work-title"></h2>
+        <p id="work-subtitle"></p>
+      </div>
+      <div class="exhibit-layout">
+        <div class="print-column">
+          <figure class="print">
+            <div id="picture" class="art" role="img"><canvas id="canvas" aria-hidden="true"></canvas><div id="vector"></div></div>
+            <figcaption id="print-caption"></figcaption>
+          </figure>
+          <div id="motion-controls" class="motion" hidden>
+            <button id="play-motion" type="button">動きを再生</button>
+            <label for="time">時間</label>
+            <input id="time" type="range" min="0" max="1" step="0.001" value="0">
+            <output id="time-value" for="time"></output>
+          </div>
+        </div>
+        <div class="controls">
+          <div class="mode-switch" aria-label="鑑賞モード">
+            <button type="button" data-mode="art">完成作品</button>
+            <button type="button" data-mode="graph">関数グラフ</button>
+            <button type="button" data-mode="build">組立</button>
+            <button type="button" data-mode="edit">編集</button>
+          </div>
+          <div class="mode-content">
+            <div id="art-mode">
+              <p id="work-description"></p>
+              <div class="view-selects">
+                <label id="level-label" for="level">精細度 <select id="level"><option value="1">簡略画</option><option value="2">中精細画</option><option value="3">高精細画</option></select></label>
+                <label for="backend">描画方式 <select id="backend"><option value="canvas">Canvas 2D</option><option value="svg">SVG</option></select></label>
+                <label id="finish-label"><input id="finish" type="checkbox"> 和紙・墨色の演出</label>
+              </div>
+              <a class="section-link" href="#comparison">原典と制作記録を見る ↓</a>
+            </div>
+            <div id="build-mode" hidden>
+              <p id="step-summary" class="step-summary" aria-live="polite"></p>
+              <div class="assemble-buttons">
+                <button id="step-start" type="button">最初から</button>
+                <button id="step-prev" type="button">前へ</button>
+                <button id="step-play" type="button">再生</button>
+                <button id="step-next" type="button">次へ</button>
+              </div>
+              <label for="assemble-speed">組立速度
+                <select id="assemble-speed"><option value="1500">ゆっくり</option><option value="750" selected>標準</option><option value="300">速い</option></select>
+              </label>
+            </div>
+            <div id="edit-mode" hidden>
+              <div id="presets" class="presets" aria-label="表情"></div>
+              <div id="parameters"></div>
+              <div class="edit-buttons">
+                <label><input id="before" type="checkbox"> 初期状態を並べる</label>
+                <button id="reset" type="button">初期値に戻す</button>
+              </div>
+            </div>
+            <div id="graph-info" hidden>
+              <p>左上を原点 <var>(0, 0)</var> とし、右へ <var>x</var>、下へ <var>y</var>。部位を選ぶと輪郭を強調します。</p>
+            </div>
+            <div id="layer-panel" hidden>
+              <label for="layer">数式と描画部位 <select id="layer"></select></label>
+              <label><input id="show-layer" type="checkbox"> 選択した部位を描く</label>
+              <p id="formula" class="formula"></p>
+              <details>
+                <summary>定義域・制御点・生成式</summary>
+                <div id="formula-points"></div>
+              </details>
+              <form id="layer-editor" hidden>
+                <fieldset id="layer-edit-fields">
+                  <legend>部位の表示と変換</legend>
+                  <div id="transform-fields" class="number-fields"></div>
+                  <button type="submit">部位に反映</button>
+                </fieldset>
+              </form>
+              <details id="extra-graph" hidden>
+                <summary>放物線を追加・編集</summary>
+                <form id="add-graph">
+                  <p><var>y = a(x−380)² + b(x−380) + c</var></p>
+                  <div id="quadratic-fields" class="number-fields"></div>
+                  <button type="submit">追加・更新</button>
+                  <button type="button" id="delete-graph" hidden>この放物線を削除</button>
+                  <button type="button" id="new-graph" hidden>新しい放物線を入力</button>
+                </form>
+              </details>
+            </div>
+            <p id="input-status" class="feedback" role="status"></p>
+          </div>
+        </div>
+      </div>
+      <figure id="before-view" class="compare-print" hidden>
+        <div id="before-picture" class="art" role="img" aria-label="編集前の数式画"></div>
+        <figcaption>初期係数の数式画</figcaption>
+      </figure>
+    </section>
+    <section class="gallery" id="gallery" aria-labelledby="gallery-title">
+      <div class="section-heading">
+        <h2 id="gallery-title">七作品の展示室</h2>
+        <div id="rooms" aria-label="作品を分類で絞る"></div>
+      </div>
+      <div id="gallery-items" class="gallery-items"></div>
+    </section>
+    <section class="comparison" id="comparison" aria-labelledby="comparison-title">
+      <div class="section-heading"><h2 id="comparison-title">原典・演出比較</h2></div>
+      <div class="comparison-layout">
+        <article class="source-card" aria-labelledby="reference-title">
+          <h3 id="reference-title"></h3>
+          <p id="reference-meta"></p>
+          <div id="original-comparison" class="comparison-pictures" hidden>
+            <figure><img id="reference-image" alt=""><figcaption>所蔵館の原画図版</figcaption></figure>
+            <figure><div id="reference-math" class="art"></div><figcaption>工房の数式画</figcaption></figure>
+          </div>
+          <p id="reference-note"></p>
+          <a id="reference-link" target="_blank" rel="noopener noreferrer">所蔵館・資料で図版を見る ↗</a>
+        </article>
+        <article class="research-card" aria-labelledby="research-title">
+          <h3 id="research-title">描画構成</h3>
+          <div class="table-wrap"><table id="counts"><caption>作品の精細度・幾何要素</caption>
+            <thead><tr><th scope="col">精細度</th><th scope="col">手書きの部位定義</th><th scope="col">再利用した生成式</th>
+              <th scope="col">生成曲線・境界</th><th scope="col">描画要素</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+          <button id="show-levels" type="button" aria-expanded="false" aria-controls="levels-view">精細度を並べる</button>
+          <p id="research-note">座標列は Canvas 2D と SVG で共通です。描画方式は作品表示の欄で操作できます。</p>
+          <button id="show-effects" type="button" aria-expanded="false" aria-controls="effects-view">純粋画と演出版を並べる</button>
+          <p><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/pull/73">数式アート演出工房の比較研究 ↗</a></p>
+        </article>
+      </div>
+      <div id="levels-view" class="comparison-pictures level-pictures" hidden></div>
+      <div id="effects-view" class="comparison-pictures effect-pictures" hidden>
+        <figure><div id="pure-picture" class="art"></div><figcaption>純粋な数式画</figcaption></figure>
+        <figure><div id="effect-picture" class="art finished"></div><figcaption>和紙の繊維・かすれ・墨色を加えた版</figcaption></figure>
+      </div>
+    </section>
+  </main>
+  <footer><a href="../../">Math-Art-Lab に戻る</a><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/74">制作と検証の記録 ↗</a></footer>
+</body>
+</html>

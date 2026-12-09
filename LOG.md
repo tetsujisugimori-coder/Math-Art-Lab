@@ -1,5 +1,11 @@
 # Math-Art-Lab 開発・研究記録
 
+## 2026-12-10 JST — 数式浮世絵工房
+
+[Issue #74](https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/74)。取得後の origin/main `5e5825e4ed5750812de3a210cd9ce3307b4b457c` を起点に、UKI-01〜07の数式画、完成・関数グラフ・組立・編集、原典と精細度と演出の比較、Windows確認版を実装。
+
+ギャラリアの Codex CLI Windows、Node 24.20.0、Playwright Chromium／WebKitで単体459件、開発版の工房6件、本番版の工房と既存対象12件が通過。初回の本番試験指定の誤り2件は証拠を保持。正式CI前に予算、上限停止、ストレージ、重複実行と保全方針を照合した。[工程別記録](research/ukiyoe/VERIFICATION.md)・[操作・再現手順](research/ukiyoe/README.md)。
+
 ## 2026-11-30 JST — 第022作「曲線の織り機」
 
 [企画 Issue #63](https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/63)。統合版 `448c8356e6c94b801cf907cabda4dd296cbffe0c` を基準に専用ブランチで制作。ド・カステリョー法による三次ベジェ曲線をCanvas 2Dで描画し、織り模様、補間3段、制御点編集、12秒の再生と手動観察を追加した。第021作の公開工程と分離。
