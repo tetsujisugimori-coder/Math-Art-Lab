@@ -32,6 +32,15 @@ export function matchManifest(pin, manifest) {
   return difference ? { status: 'MISMATCH', reason: difference } : { status: 'MATCH' };
 }
 
+export function verifyManifestDigest(manifest, observed) {
+  if (!digest.test(observed?.zipSha256 ?? '') || !Number.isSafeInteger(observed?.zipBytes) || observed.zipBytes <= 0) {
+    return { status: 'UNKNOWN', reason: 'missing-zip-verification' };
+  }
+  if (manifest?.zipSha256 !== observed.zipSha256) return { status: 'MISMATCH', reason: 'zipSha256' };
+  if (manifest.zipBytes !== observed.zipBytes) return { status: 'MISMATCH', reason: 'zipBytes' };
+  return { status: 'MATCH' };
+}
+
 export function classifyTicket(record, pin, manifest, checks) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) return { status: 'UNKNOWN', reason: 'invalid-record' };
   if (!record.schemaVersion && typeof record.when === 'string' && record.results && typeof record.results === 'object') {
@@ -58,15 +67,29 @@ export function recordId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
+const prefix = 'math-art-lab-ukiyoe-device-v2:';
+function ticketId(key) { return key.slice(prefix.length).split(':')[0]; }
+
 export function saveTicket(storage, record) {
   try {
     if (!id.test(record.recordId ?? '')) return 'UNKNOWN';
-    const key = 'math-art-lab-ukiyoe-device-v2:' + record.recordId;
     const value = JSON.stringify(record);
-    const previous = storage.getItem(key);
-    if (previous !== null && previous !== value) return 'CONFLICT';
-    if (previous === null) storage.setItem(key, value);
-    return storage.getItem(key) === value ? 'SAVED' : 'CONFLICT';
+    const copies = () => {
+      const results = [];
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (key?.startsWith(prefix) && ticketId(key) === record.recordId) results.push(storage.getItem(key));
+      }
+      return results;
+    };
+    const previous = copies();
+    if (previous.some(entry => entry !== value)) return 'CONFLICT';
+    if (previous.length === 0) {
+      const key = prefix + record.recordId + ':' + recordId();
+      storage.setItem(key, value);
+      if (storage.getItem(key) !== value) return 'FAILED';
+    }
+    return copies().some(entry => entry !== value) ? 'CONFLICT' : 'SAVED';
   } catch {
     return 'FAILED';
   }
@@ -75,15 +98,22 @@ export function saveTicket(storage, record) {
 export function loadTickets(storage) {
   try {
     const records = [];
-    const prefix = 'math-art-lab-ukiyoe-device-v2:';
+    const existing = new Map();
+    const conflicts = new Set();
     for (let index = 0; index < storage.length; index += 1) {
       const key = storage.key(index);
       if (!key?.startsWith(prefix)) continue;
       try {
-        const value = JSON.parse(storage.getItem(key));
-        records.push(value?.recordId === key.slice(prefix.length) ? value : null);
+        const encoded = storage.getItem(key);
+        const value = JSON.parse(encoded);
+        if (value?.recordId !== ticketId(key)) { records.push(null); continue; }
+        const previous = existing.get(value.recordId);
+        if (previous === encoded) continue;
+        if (previous !== undefined) conflicts.add(value.recordId);
+        existing.set(value.recordId, encoded);
+        records.push(value);
       } catch { records.push(null); }
     }
-    return { status: 'AVAILABLE', records };
+    return { status: 'AVAILABLE', records, conflicts: [...conflicts] };
   } catch { return { status: 'FAILED', records: [] }; }
 }

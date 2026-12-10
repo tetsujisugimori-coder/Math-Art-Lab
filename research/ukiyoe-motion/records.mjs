@@ -1,4 +1,5 @@
-import { classifyTicket, deviceChecks as checks, loadTickets, matchManifest, recordId, saveTicket, statuses, ticketSchema } from './edition.mjs';
+import { classifyTicket, deviceChecks as checks, loadTickets, matchManifest, recordId, saveTicket, statuses,
+  ticketSchema, verifyManifestDigest } from './edition.mjs';
 
 const axes = [
   ['数学', '正確性・簡潔さ・独創性・数式の面白さ'],
@@ -134,28 +135,68 @@ function bindReviews(snapshot, edition) {
 export function initRecords(snapshot) {
   const pin = JSON.parse($('edition-pin').textContent);
   let manifest = null;
+  let candidateManifest = null;
+  let checkGeneration = 0;
+  let verificationMethod = null;
   const storage = getStorage();
   const mediaIdentity = () => matchManifest(pin, manifest).status === 'MATCH' ? manifest : null;
   bindReviews(snapshot, () => mediaIdentity() ?? pin);
   function refreshHistory() {
     const history = loadTickets(storage);
-    const matched = history.records.filter(record => classifyTicket(record, pin, manifest, checkIds).status === 'MATCH');
+    const matched = history.records.filter(record => !history.conflicts?.includes(record?.recordId) &&
+      classifyTicket(record, pin, manifest, checkIds).status === 'MATCH');
     message('device-history', history.status === 'FAILED' ? '端末の保存領域を読み込めません。' :
       '端末にある試験票 ' + history.records.length + '件、表示中の配布版と一致 ' + matched.length + '件。');
   }
   message('edition-identity', pin ? '配布版 ' + pin.editionId + ' / ' + pin.testSpec :
     '配布版情報を持たない開発ページです。観測メモを出力できます。');
-  $('edition-manifest').addEventListener('change', event => readSelection(event, candidate => {
-    const result = matchManifest(pin, candidate);
-    manifest = result.status === 'MATCH' ? candidate : null;
-    message('device-status', result.status === 'MATCH' ? '外部目録とこの工房の固定版が一致しました。' :
-      '外部目録を関連付けられません。 ' + result.status + ' / ' + result.reason);
-    refreshHistory();
-  }, text => {
+  function invalidateIdentity() {
+    checkGeneration += 1;
     manifest = null;
-    message('device-status', text);
+    verificationMethod = null;
     refreshHistory();
-  }));
+  }
+  $('edition-manifest').addEventListener('change', event => {
+    invalidateIdentity();
+    const generation = checkGeneration;
+    candidateManifest = null;
+    readSelection(event, candidate => {
+      if (generation !== checkGeneration) return;
+      const result = matchManifest(pin, candidate);
+      candidateManifest = result.status === 'MATCH' ? candidate : null;
+      message('device-status', result.status === 'MATCH' ? '工房の固定版と目録が一致しました。続いてZIPの同一性を照合してください。' :
+        '外部目録を関連付けられません。 ' + result.status + ' / ' + result.reason);
+    }, text => { if (generation === checkGeneration) message('device-status', text); });
+  });
+  for (const id of ['edition-zip', 'edition-digest', 'edition-bytes']) $(id).addEventListener('input', invalidateIdentity);
+  $('edition-verify').addEventListener('click', async () => {
+    invalidateIdentity();
+    const generation = checkGeneration;
+    if (!candidateManifest) { message('device-status', '先に対象版の外部目録を選んでください。'); return; }
+    const original = $('edition-zip').files[0];
+    let observed, method;
+    try {
+      if (original && crypto.subtle) {
+        if (original.size !== candidateManifest.zipBytes) throw new Error('ZIPのバイト数が目録と一致しません。');
+        if (original.size > 150_000_000) throw new Error('大容量ZIPはPCで照合した値を入力してください。');
+        const hash = await crypto.subtle.digest('SHA-256', await original.arrayBuffer());
+        observed = { zipBytes: original.size, zipSha256: [...new Uint8Array(hash)].map(n => n.toString(16).padStart(2, '0')).join('') };
+        method = 'browser-sha256';
+      } else {
+        observed = { zipBytes: Number($('edition-bytes').value.trim()), zipSha256: $('edition-digest').value.trim().toLowerCase() };
+        method = 'operator-measured';
+      }
+      if (generation !== checkGeneration) return;
+      const result = verifyManifestDigest(candidateManifest, observed);
+      if (result.status === 'MATCH') {
+        manifest = candidateManifest;
+        verificationMethod = method;
+      }
+      message('device-status', result.status === 'MATCH' ? 'ZIPの同一性を照合しました。 ' + method :
+        'ZIPの同一性を確認できません。 ' + result.status + ' / ' + result.reason);
+      refreshHistory();
+    } catch (error) { if (generation === checkGeneration) message('device-status', error.message); }
+  });
   $('device-fields').replaceChildren(...Object.entries(checks).map(([id, label]) =>
     choice(label, id, statuses.map(value => [value, value]))));
   $('device-check').addEventListener('submit', event => {
@@ -165,7 +206,8 @@ export function initRecords(snapshot) {
     const environment = String(data.get('environment')).trim();
     if (!environment) { message('device-status', '端末・OS・ブラウザーを記入してください。'); return; }
     const ticket = { schemaVersion: ticketSchema, recordId: recordId(), when: new Date().toISOString(),
-      environment, observations: String(data.get('observations')), edition, results: Object.fromEntries(checkIds.map(id => [id, data.get(id)])) };
+      environment, observations: String(data.get('observations')), edition, verificationMethod,
+      results: Object.fromEntries(checkIds.map(id => [id, data.get(id)])) };
     const result = classifyTicket(ticket, pin, manifest, checkIds);
     const stored = result.status === 'MATCH' ? saveTicket(storage, ticket) : 'UNBOUND';
     message('device-status', stored === 'SAVED' ? '対象版と照合して端末に記録しました。' :

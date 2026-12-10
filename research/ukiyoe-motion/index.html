@@ -144,6 +144,10 @@
         <p>Safariでページを開き、使用OSと結果を記録します。画面幅のシミュレーションと実機の結果は別の誤差・機能として扱います。<br>LANで試すときは、PCの同一ネットワーク上で資料の起動コマンドを使用してください。</p>
         <p id="edition-identity"></p>
         <label>配布ZIPの外部目録 <input id="edition-manifest" type="file" accept=".json,application/json"></label>
+        <label>照合するZIP <input id="edition-zip" type="file" accept=".zip,application/zip"></label>
+        <details><summary>PCで照合した値を入力</summary><label>計測したSHA-256 <input id="edition-digest" maxlength="64" autocapitalize="off" spellcheck="false"></label>
+          <label>計測したバイト数 <input id="edition-bytes" inputmode="numeric"></label></details>
+        <button id="edition-verify" type="button">ZIPと目録を照合</button>
         <form id="device-check"><label>端末・OS・ブラウザー <input name="environment" required maxlength="160" placeholder="端末名、OS、Safari ビルドなど"></label><div class="device-grid" id="device-fields"></div>
           <label>観測・操作条件 <textarea name="observations" rows="3" maxlength="2400"></textarea></label>
           <button type="submit">記録して試験票 JSON</button></form>

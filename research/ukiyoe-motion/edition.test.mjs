@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyTicket, editionSpec, loadTickets, matchManifest, saveTicket, ticketSchema, ticketSpec } from './edition.mjs';
+import { classifyTicket, editionSpec, loadTickets, matchManifest, saveTicket, ticketSchema, ticketSpec, verifyManifestDigest } from './edition.mjs';
 
 const pin = { head: 'a'.repeat(40), tree: 'b'.repeat(40), researchId: 'ukiyoe-phase2',
   editionId: 'ukiyoe-motion-windows-a', editionSpec, testSpec: ticketSpec, pullRequest: 76 };
@@ -19,6 +19,13 @@ function fixtureStorage(map = new Map()) {
 test('current record and matching external manifest', () => {
   assert.equal(matchManifest(pin, manifest).status, 'MATCH');
   assert.equal(classify(record).status, 'MATCH');
+});
+test('a plausible substituted sidecar is rejected against separately measured ZIP bytes', () => {
+  assert.equal(verifyManifestDigest(manifest, manifest).status, 'MATCH');
+  const substituted = { ...manifest, zipSha256: 'e'.repeat(64), zipBytes: 918 };
+  assert.equal(matchManifest(pin, substituted).status, 'MATCH');
+  assert.equal(verifyManifestDigest(substituted, manifest).reason, 'zipSha256');
+  assert.equal(verifyManifestDigest({ ...manifest, zipBytes: 918 }, manifest).reason, 'zipBytes');
 });
 for (const [key, value] of Object.entries(mismatches)) {
   test('previous or different edition field: ' + key, () => {
@@ -46,4 +53,22 @@ test('reload and two tabs with the same storage retain both immutable records', 
   assert.equal(saveTicket(tab2, second), 'SAVED');
   assert.equal(saveTicket(tab2, { ...record, results: second.results }), 'CONFLICT');
   assert.deepEqual(loadTickets(fixtureStorage(shared)).records, [record, second]);
+});
+test('concurrent attempts sharing one ticket ID retain conflicting payloads', () => {
+  const shared = new Map();
+  const tab2 = fixtureStorage(shared);
+  let collisionStatus;
+  const tab1 = {
+    ...fixtureStorage(shared),
+    get length() { return shared.size; },
+    setItem(key, raw) {
+      collisionStatus = saveTicket(tab2, { ...record, results: { safari: 'FAIL' } });
+      shared.set(key, raw);
+    },
+  };
+  assert.equal(saveTicket(tab1, record), 'CONFLICT');
+  assert.equal(collisionStatus, 'SAVED');
+  const reloaded = loadTickets(tab2);
+  assert.equal(reloaded.records.length, 2);
+  assert.deepEqual(reloaded.conflicts, [record.recordId]);
 });
