@@ -16,6 +16,10 @@ function node(tag, content, className) {
 }
 const options = (items, key = 'id', field = 'title') => items.map(item => new Option(item[field], item[key]));
 const video = $('video');
+const mediaWaitMs = 6000;
+let mediaAttempt = 0;
+let mediaTimer;
+let activeMedia;
 const liveFilm = $('film-canvas');
 const artwork = node('canvas');
 const motionPref = matchMedia('(prefers-reduced-motion: reduce)');
@@ -316,20 +320,59 @@ function showFilm(film) {
   pauseCinema();
   cinemaTime = 0;
   video.pause();
-  video.removeAttribute('src');
   $('movie-time').value = 0;
   if (film?.poster) video.poster = film.poster;
   else video.removeAttribute('poster');
   $('film-title').textContent = film?.title ?? '工房の短編映像';
   $('film-note').textContent = film ? [film.description, film.seconds + '秒', film.mode].filter(Boolean).join(' · ') : '映像が収録されていません。';
-  $('film-download').hidden = !film?.source;
-  if (film?.source) {
-    video.src = film.source;
-    $('film-download').href = film.source;
-  }
+  loadFilm(film?.source);
   for (const button of $('film-list').querySelectorAll('button')) button.setAttribute('aria-pressed', String(String(film?.id) === button.dataset.film));
   liveFilm.setAttribute('aria-label', film?.title ?? '短編映像');
   if (liveMode) paintCinema();
+}
+function loadFilm(source) {
+  const attempt = ++mediaAttempt;
+  clearTimeout(mediaTimer);
+  activeMedia?.abort();
+  activeMedia = new AbortController();
+  const { signal } = activeMedia;
+  const retry = $('film-retry');
+  const format = $('film-format');
+  const downloadFilm = $('film-download');
+  function state(value, text) {
+    if (attempt !== mediaAttempt) return;
+    clearTimeout(mediaTimer);
+    $('film-load-state').dataset.state = value;
+    $('film-load-state').textContent = text;
+    retry.hidden = liveMode || !['FAIL', 'UNSUPPORTED', 'TIMEOUT'].includes(value) || !source;
+  }
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  downloadFilm.hidden = !source;
+  format.hidden = liveMode || !currentFilm?.alternate;
+  if (!source) {
+    state('UNSUPPORTED', '収録動画がありません。数式から再生できます。');
+    return;
+  }
+  const expectedSource = new URL(source, document.baseURI).href;
+  const isSelected = () => video.currentSrc === expectedSource;
+  downloadFilm.href = source;
+  retry.onclick = () => loadFilm(source);
+  format.textContent = source === currentFilm?.alternate ? 'WebMへ切替' : 'MP4へ切替';
+  format.onclick = () => loadFilm(source === currentFilm?.alternate ? currentFilm.source : currentFilm.alternate);
+  video.addEventListener('loadeddata', () => {
+    if (isSelected()) state('READY', '動画を読み込みました。');
+  }, { signal });
+  video.addEventListener('error', () => {
+    if (!isSelected()) return;
+    if (video.error?.code === 4) state('UNSUPPORTED', 'このブラウザーで動画形式を開けません。別形式または数式から再生できます。');
+    else state('FAIL', '動画の読込みに失敗しました。再試行または数式再生を選んでください。');
+  }, { signal });
+  video.preload = 'auto';
+  state('LOADING', '動画を読み込んでいます。');
+  video.src = source;
+  mediaTimer = setTimeout(() => state('TIMEOUT', '6秒以内に確認できませんでした。再試行、別形式、数式再生を選べます。'), mediaWaitMs);
 }
 $('film-list').replaceChildren(...films.map(film => {
   const li = node('li');
@@ -341,9 +384,6 @@ $('film-list').replaceChildren(...films.map(film => {
   return li;
 }));
 showFilm(films[0]);
-video.addEventListener('error', () => {
-  if (currentFilm?.source) $('film-note').textContent = currentFilm.description + ' WebMを開けない場合は「数式から再生」で鑑賞できます。';
-});
 video.addEventListener('timeupdate', () => { if (!liveMode && video.duration) $('movie-time').value = video.currentTime / video.duration; });
 $('film-mode').addEventListener('click', () => {
   if (!currentFilm) return;
@@ -351,6 +391,9 @@ $('film-mode').addEventListener('click', () => {
   video.pause();
   pauseCinema();
   video.hidden = liveMode;
+  $('film-load-state').hidden = liveMode;
+  $('film-format').hidden = liveMode || !currentFilm.alternate;
+  $('film-retry').hidden = liveMode || !['UNSUPPORTED', 'FAIL', 'TIMEOUT'].includes($('film-load-state').dataset.state);
   liveFilm.hidden = $('film-play').hidden = !liveMode;
   $('film-mode').setAttribute('aria-pressed', String(liveMode));
   $('film-mode').textContent = liveMode ? '数式から再生中の画面' : '数式から再生';
@@ -400,7 +443,15 @@ $('gallery-list').replaceChildren(...works.map(entry => {
   return li;
 }));
 $('eval-work').replaceChildren(...options(works));
-initRecords();
+initRecords((selectedWork, mode) => {
+  if (mode === 'film') return { film: currentFilm?.code, work: currentFilm?.work,
+    playback: liveMode ? 'formula' : video.currentSrc.endsWith('.mp4') ? 'mp4' : 'webm',
+    detail: 'embedded-film-settings', duration: currentFilm?.seconds };
+  if (selectedWork !== project.work) throw new Error('評価する作品を工房に表示してください。');
+  const { camera, effects } = calculate();
+  return { work: selectedWork, detail: project.level, renderer: project.renderer, camera, effects,
+    motion: structuredClone(project), comparison: $('compare-panel').hidden ? 'single' : 'parallel' };
+});
 
 $('mode-control').addEventListener('click', event => {
   const button = event.target.closest('button[data-mode]');

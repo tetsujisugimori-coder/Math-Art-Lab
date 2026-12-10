@@ -15,10 +15,10 @@ export default defineConfig(({ command, isPreview }) => ({
       if (!dir) return;
       const target = resolve(dir, 'research/ukiyoe-motion');
       const films = readdirSync(resolve(workshopDirectory, 'films'))
-        .filter(name => /^film-\d{2}\.(jpg|webm|mp4)$/.test(name))
+        .filter(name => /^film-\d{2}(?:-h264)?\.(jpg|webm|mp4)$/.test(name))
         .map(name => 'films/' + name);
       for (const name of [
-        ...films, 'films/motion-comparison.jpg', 'films/README.md', 'README.md', 'STUDY.md', 'HANDOFF.md',
+        ...films, 'films/motion-comparison.jpg', 'films/README.md', 'README.md', 'ACCEPTANCE.md', 'STUDY.md', 'HANDOFF.md',
         'print/evidence/fuji-print-comparison.png', 'print/evidence/wave-print-comparison.png',
         'bench/evidence/render-comparison.md', 'bench/evidence/render-comparison.csv', 'bench/README.md', 'bench/TOOLS.md',
       ]) {

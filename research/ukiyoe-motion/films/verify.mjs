@@ -1,30 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { fileURLToPath } from 'node:url';
-import { dirname, join, resolve } from 'node:path';
+import { once } from 'node:events';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, webkit } from 'playwright';
+import { classifyPlayback, observeMedia } from './media-probe.mjs';
 
 const directory = dirname(fileURLToPath(import.meta.url));
-const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'));
-const args = process.argv.slice(2);
-const mp4 = args.find(argument => argument.startsWith('--mp4='));
-const output = args.find(argument => argument !== mp4);
-const mediaDirectory = mp4 ? resolve(mp4.slice('--mp4='.length)) : directory;
-const targets = mp4 ? [JSON.parse(await readFile(join(mediaDirectory, 'film-04-mp4.json'), 'utf8'))] : manifest.films;
-if (!targets.length) throw new Error('検査対象が見つかりません。');
-const files = new Map();
-for (const film of targets) {
-  for (const asset of [film.source, film.poster].filter(Boolean)) {
-    const bytes = await readFile(join(mediaDirectory, asset.file));
-    if (bytes.length !== asset.size || createHash('sha256').update(bytes).digest('hex') !== asset.sha256) {
-      throw new Error('目録と素材のバイト不一致: ' + asset.file);
-    }
-    files.set('/' + asset.file, bytes);
-  }
-}
 
-const server = createServer((request, response) => {
+function serve(files, request, response) {
   if (request.url === '/') {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     response.end('<!doctype html><meta charset="utf-8"><main></main>');
@@ -48,94 +33,112 @@ const server = createServer((request, response) => {
   response.writeHead(206, { 'Content-Type': mime, 'Content-Length': end - start + 1, 'Accept-Ranges': 'bytes',
     'Content-Range': 'bytes ' + start + '-' + end + '/' + data.length });
   response.end(data.subarray(start, end + 1));
-});
-
-const address = await new Promise(resolve => {
-  server.listen(0, '127.0.0.1', () => resolve(server.address()));
-});
-const origin = 'http://127.0.0.1:' + address.port;
-const report = { checkedAt: new Date().toISOString(), localHttpRange: true, assetDigestChecks: files.size, browsers: [] };
-if (mp4) report.recording = targets[0];
-try {
-  for (const engine of [chromium, webkit]) {
-    const browser = await engine.launch().catch(error => {
-      const result = { browser: engine.name(), status: 'NOT_TESTED', reason: String(error.message).split('\n')[0] };
-      report.browsers.push(result);
-      console.log(JSON.stringify(result));
-      return null;
-    });
-    if (!browser) continue;
-    try {
-      const page = await browser.newPage();
-      await page.goto(origin);
-      const results = [];
-      report.browsers.push({ browser: engine.name(), version: browser.version(), films: results });
-      for (const film of targets) {
-        const result = await page.evaluate(async ({ path, duration }) => {
-          const video = document.createElement('video');
-          video.preload = 'auto';
-          video.playsInline = true;
-          video.muted = true;
-          document.querySelector('main').append(video);
-          const event = name => new Promise((resolve, reject) => {
-            const timer = setTimeout(() => done(new Error(name + ' timeout')), 3000);
-            function done(error) {
-              clearTimeout(timer);
-              video.removeEventListener(name, success);
-              video.removeEventListener('error', failure);
-              if (error) reject(error); else resolve();
-            }
-            const success = () => done();
-            const failure = () => done(new Error(name + ' MediaError ' + video.error?.code));
-            video.addEventListener(name, success, { once: true });
-            video.addEventListener('error', failure, { once: true });
-          });
-          try {
-            const ready = event('loadeddata');
-            video.src = path;
-            await ready;
-            const ctx = Object.assign(document.createElement('canvas'), { width: 160, height: 100 }).getContext('2d');
-            function checksum() {
-              ctx.clearRect(0, 0, 160, 100);
-              ctx.drawImage(video, 0, 26, video.videoWidth, video.videoHeight - 55, 0, 0, 160, 100);
-              return ctx.getImageData(0, 0, 160, 100).data.reduce((sum, value, index) => (sum + value * (index % 17 + 1)) >>> 0, 0);
-            }
-            const opening = checksum();
-            const seek = event('seeked');
-            video.currentTime = duration * .66;
-            await seek;
-            const middle = checksum();
-            video.currentTime = .1;
-            try {
-              await Promise.race([video.play(), new Promise((_, reject) => setTimeout(() => reject(new Error('play() timeout')), 1600))]);
-            } catch (error) {
-              return { media: 'decoded', playback: String(error.message), width: video.videoWidth,
-                height: video.videoHeight, duration: video.duration, pixelsChanged: opening !== middle };
-            }
-            const start = video.currentTime;
-            await new Promise(resolve => setTimeout(resolve, 310));
-            return { media: 'decoded', playback: video.currentTime > start + .1 ? 'advanced' : 'not advanced',
-              width: video.videoWidth, height: video.videoHeight, duration: video.duration, pixelsChanged: opening !== middle };
-          } catch (error) {
-            return { media: String(error.message), readyState: video.readyState };
-          } finally {
-            video.pause();
-            video.removeAttribute('src');
-            video.load();
-            video.remove();
-          }
-        }, { path: '/' + film.source.file, duration: film.seconds });
-        const matchesSpec = result.media === 'decoded' && result.width === manifest.width &&
-          result.height === manifest.height && Math.abs(result.duration - film.seconds) <= (mp4 ? .2 : 1 / manifest.fps);
-        const status = matchesSpec && result.pixelsChanged && result.playback === 'advanced' ? 'PASS' : 'FAIL';
-        results.push({ id: film.id, status, ...result });
-        console.log(JSON.stringify({ browser: engine.name(), version: browser.version(), id: film.id, status, ...result }));
-      }
-    } finally {
-      await browser.close();
-    }
-  }
-} finally {
-  server.close();
 }
-if (output) await writeFile(output, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+
+async function readAsset(asset, mediaDirectory, files) {
+  try {
+    if (!asset?.file || basename(asset.file) !== asset.file || !/^[\w.-]+\.(webm|mp4|jpg|png)$/.test(asset.file)) {
+      return { status: 'FAIL', reason: 'invalid asset name' };
+    }
+    const bytes = await readFile(join(mediaDirectory, asset.file));
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const matches = bytes.length === asset.size && sha256 === asset.sha256;
+    if (matches) files.set('/' + asset.file, bytes);
+    return { status: matches ? 'PASS' : 'FAIL', file: asset.file, bytes: bytes.length, sha256,
+      reason: matches ? undefined : 'size/SHA-256 mismatch' };
+  } catch (error) {
+    return { status: error.code === 'ENOENT' ? 'FAIL' : 'UNKNOWN', file: asset?.file, reason: error.code ?? error.message };
+  }
+}
+
+function recordAsset(report, film, check, result) {
+  report.push({ id: film.id, check, ...result, required: true });
+  return result;
+}
+
+export async function verifyFilms({
+  targets, mediaDirectory = directory, width, height, tolerance, deadline = 4000,
+  engines = [{ engine: chromium, required: true }, { engine: webkit, required: true }],
+}) {
+  if (!targets.length || !engines.some(({ required }) => required)) throw new Error('Verification requires films and a required browser.');
+  const files = new Map();
+  const assets = [];
+  const browsers = [];
+  const eligible = [];
+  for (const film of targets) {
+    const metadata = Number.isFinite(film.seconds) && film.seconds > 0 &&
+      Number.isFinite(tolerance) && tolerance >= 0 && Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0;
+    recordAsset(assets, film, 'spec', { status: metadata ? 'PASS' : 'FAIL' });
+    const source = recordAsset(assets, film, 'source', await readAsset(film.source, mediaDirectory, files));
+    if (film.poster) recordAsset(assets, film, 'poster', await readAsset(film.poster, mediaDirectory, files));
+    if (metadata && source.status === 'PASS') eligible.push(film);
+  }
+
+  const server = createServer((request, response) => serve(files, request, response));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  try {
+    for (const { engine, required, knownConstraint } of engines) {
+      if (!required && !knownConstraint?.reason) throw new Error('Optional browsers require a recorded reason.');
+      const result = { browser: engine.name(), required, knownConstraint, films: [] };
+      browsers.push(result);
+      let browser;
+      try {
+        browser = await engine.launch({ timeout: 10000 });
+      } catch (error) {
+        Object.assign(result, { status: 'NOT_TESTED', reason: error.message.split('\n')[0] });
+        continue;
+      }
+      try {
+        result.version = browser.version();
+        const page = await browser.newPage();
+        await page.goto(origin, { timeout: 10000 });
+        for (const film of eligible) {
+          const observation = await page.evaluate(observeMedia, { path: '/' + film.source.file, duration: film.seconds, deadline });
+          result.films.push({ id: film.id, required, ...classifyPlayback(observation,
+            { width, height, duration: film.seconds, tolerance }) });
+        }
+        for (const film of targets.filter(film => !eligible.includes(film))) {
+          result.films.push({ id: film.id, required, status: 'NOT_TESTED', reason: 'invalid specification or source' });
+        }
+        result.status = result.films.every(film => film.status === 'PASS') ? 'PASS' : 'INCOMPLETE';
+      } catch (error) {
+        Object.assign(result, { status: 'UNKNOWN', reason: error.message.split('\n')[0] });
+      } finally {
+        await browser.close();
+      }
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+  const pass = [...assets, ...browsers].every(result => !result.required || result.status === 'PASS');
+  return { schemaVersion: 2, checkedAt: new Date().toISOString(), platform: process.platform,
+    localHttpRange: true, deadlineMs: deadline, assets, browsers, requiredVerdict: pass ? 'PASS' : 'FAIL',
+    optionalVerdict: browsers.some(browser => !browser.required)
+      ? (browsers.filter(browser => !browser.required).every(browser => browser.status === 'PASS') ? 'PASS' : 'INCOMPLETE')
+      : 'NOT_APPLICABLE' };
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const mp4 = args.find(argument => argument.startsWith('--mp4='));
+  const output = args.find(argument => argument !== mp4);
+  const mediaDirectory = mp4 ? resolve(mp4.slice('--mp4='.length)) : directory;
+  const manifest = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'));
+  const recording = mp4 ? JSON.parse(await readFile(join(mediaDirectory, 'film-04-mp4.json'), 'utf8')) : undefined;
+  const report = await verifyFilms({ mediaDirectory, targets: recording ? [recording] : manifest.films,
+    width: manifest.width, height: manifest.height, tolerance: mp4 ? .2 : 1 / manifest.fps });
+  if (recording) report.recording = recording;
+  if (output) await writeFile(output, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+  for (const browser of report.browsers) {
+    for (const film of browser.films) console.log(JSON.stringify({ browser: browser.browser, version: browser.version, ...film }));
+    console.log(JSON.stringify({ ...browser, films: browser.films.length }));
+  }
+  console.log(JSON.stringify({ requiredVerdict: report.requiredVerdict, optionalVerdict: report.optionalVerdict,
+    failedAssets: report.assets.filter(asset => asset.status !== 'PASS') }));
+  process.exitCode = report.requiredVerdict === 'PASS' ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();

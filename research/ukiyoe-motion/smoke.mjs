@@ -114,7 +114,7 @@ try {
         await page.locator('#evaluation-form textarea').fill('余白を観察');
         await page.locator('#evaluation-form button[type=submit]').click();
         const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#eval-json').click()]);
-        assert.equal(file.suggestedFilename(), 'ukiyoe-reviews.json');
+        assert.equal(file.suggestedFilename(), 'ukiyoe-reviews-v2.json');
         let film = 'NOT_TESTED';
         if (hasFilm) {
           await page.locator('#film-list button').first().click();

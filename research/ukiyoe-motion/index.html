@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="description" content="北斎の浮世絵を数式で描き、版と動きと映像を比較する実験工房。">
   <title>数式浮世絵工房｜版と時間</title>
+  <script type="application/json" id="edition-pin">null</script>
   <link rel="stylesheet" href="./studio.css">
   <script type="module" src="./studio.mjs"></script>
 </head>
@@ -95,7 +96,8 @@
         <div><div id="film-view"><video id="video" controls playsinline preload="none" aria-describedby="film-note"></video>
           <canvas id="film-canvas" role="img" aria-describedby="film-note" hidden>数式から描く場面</canvas></div>
           <div class="film-info"><div><h3 id="film-title"></h3><p id="film-note"></p></div><a id="film-download" download hidden>映像を保存</a></div>
-          <div class="actions"><button type="button" id="film-mode" aria-controls="film-view" aria-pressed="false">数式から再生</button><button type="button" id="film-play" hidden>再生</button><span id="film-engine" class="fine" role="status"></span></div>
+          <div class="actions"><button type="button" id="film-mode" aria-controls="film-view" aria-pressed="false">数式から再生</button><button type="button" id="film-play" hidden>再生</button><button type="button" id="film-retry" hidden>動画を再読込</button><button type="button" id="film-format" hidden>別形式</button><span id="film-engine" class="fine" role="status"></span></div>
+          <p id="film-load-state" class="fine" role="status"></p>
           <div class="film-controls"><label>映像の位置 <input id="movie-time" type="range" min="0" max="1" step="0.001" value="0"></label>
             <label>速度<select id="speed"><option value=".5">0.5倍</option><option value="1" selected>1倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select></label>
             <label class="checkbox"><input type="checkbox" id="loop"> 繰り返し</label></div>
@@ -126,17 +128,27 @@
           <option value="A">A 原画に近づける再構成</option><option value="B">B 特徴を抽出した簡略表現</option><option value="C">C 原画を題材とした独自の翻案</option><option value="D">D 数学的性質を優先する実験</option>
         </select></label><label>評価者の種別<select name="evaluator"><option>人間</option><option>AI</option></select></label></div>
         <div id="rubric" class="rubric"></div>
-        <label>感想・比較した演出<textarea name="comment" rows="3" maxlength="2400"></textarea></label>
+        <label>評価対象<select name="mode"><option value="work">表示中の数式画</option><option value="film">選択中の短編</option></select></label>
+        <label>比較方式<select name="comparisonMode"><option value="single">単独鑑賞</option><option value="parallel">並列比較</option><option value="presentation">演出の前後</option><option value="media">静止画・動画</option><option value="order">表示順の変更</option><option value="blind">条件を伏せた比較</option><option value="free">自由記述</option></select></label>
+        <label>比較対象・表示順<input name="comparison" maxlength="400"></label>
+        <label>感想<textarea name="comment" rows="3" maxlength="2400"></textarea></label>
         <div class="actions"><button type="submit">評価を記録</button><button type="button" id="eval-json">評価 JSON</button><button type="button" id="eval-csv">評価 CSV</button></div>
+        <label>評価 JSONを読み込む<input id="eval-import" type="file" accept=".json,application/json"></label>
       </form>
       <p id="evaluation-status" class="status" role="status"></p>
     </section>
     <section id="research" class="section" aria-labelledby="research-title">
       <div class="section-head"><h2 id="research-title">研究資料・端末試験</h2></div>
-      <div class="research-links"><a href="README.md">起動・試験手順</a><a href="STUDY.md">美術・動きの研究記録とiPhone試験票</a><a href="bench/evidence/render-comparison.md">描画性能の実測</a><a href="films/motion-comparison.jpg">動きの比較画像</a><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/74">作業記録</a><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/pull/75">第1次制作・原典表示</a></div>
+      <div class="research-links"><a href="ACCEPTANCE.md">配布版・動画検査・実機試験</a><a href="STUDY.md">美術・動きの研究記録</a><a href="bench/evidence/render-comparison.md">描画性能の実測</a><a href="films/motion-comparison.jpg">動きの比較画像</a><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/74">作業記録</a><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/pull/75">第1次制作・原典表示</a></div>
       <details><summary>iPhone 実機用の試験票</summary>
         <p>Safariでページを開き、使用OSと結果を記録します。画面幅のシミュレーションと実機の結果は別の誤差・機能として扱います。<br>LANで試すときは、PCの同一ネットワーク上で資料の起動コマンドを使用してください。</p>
-        <form id="device-check"><label>端末・OS・ブラウザー <input name="environment" maxlength="160" placeholder="端末名、OS、Safari ビルドなど"></label><div class="device-grid" id="device-fields"></div><button type="submit">試験票 JSON</button></form>
+        <p id="edition-identity"></p>
+        <label>配布ZIPの外部目録 <input id="edition-manifest" type="file" accept=".json,application/json"></label>
+        <form id="device-check"><label>端末・OS・ブラウザー <input name="environment" required maxlength="160" placeholder="端末名、OS、Safari ビルドなど"></label><div class="device-grid" id="device-fields"></div>
+          <label>観測・操作条件 <textarea name="observations" rows="3" maxlength="2400"></textarea></label>
+          <button type="submit">記録して試験票 JSON</button></form>
+        <label>保存済み試験票を照合 <input id="device-import" type="file" accept=".json,application/json"></label>
+        <p id="device-status" role="status"></p><p id="device-history"></p>
       </details>
     </section>
   </main>

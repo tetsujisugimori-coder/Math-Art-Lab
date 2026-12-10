@@ -15,4 +15,5 @@ export const films = titles.map(([id, title, seconds, work, mode, description]) 
   id, code: 'UKM-' + id, title, seconds, work, mode, description,
   purpose: ['03', '04', '08'].includes(id) ? 'D' : 'C', poster: 'films/film-' + id + '.jpg',
   source: 'films/film-' + id + '.webm',
+  ...(id === '04' ? { alternate: 'films/film-04-h264.mp4' } : {}),
 }));
