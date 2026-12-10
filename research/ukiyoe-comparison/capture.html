@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>数式浮世絵工房 | 固定時刻の描画</title>
+<canvas aria-label="固定時刻の数式画"></canvas>
+<script type="module">
+  import { defaultProject, validateProject } from './project.mjs';
+  import { createFrame, paintFrame } from './render.mjs';
+  window.ukiyoeComparison = { defaultProject, validateProject, createFrame, paintFrame };
+</script>
+</html>
