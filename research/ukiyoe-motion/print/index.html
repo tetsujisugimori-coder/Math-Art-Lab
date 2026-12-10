@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>版の重なり — 数式浮世絵工房</title>
+<link rel="stylesheet" href="compare.css">
+<header>
+  <p><a href="../">数式浮世絵工房</a></p>
+  <h1>版の重なり</h1>
+  <p>同じ数式画を、無加工から金銀の装飾まで。輪郭や余白の読みやすさを見比べる。</p>
+</header>
+<main>
+  <div class="toolbar">
+    <label for="work">作品</label>
+    <select id="work">
+      <option value="fuji">赤富士</option>
+      <option value="wave">神奈川沖浪裏</option>
+    </select>
+  </div>
+  <section id="plates" aria-label="同一作品の演出比較"></section>
+  <section id="experiment" aria-labelledby="experiment-title">
+    <div>
+      <h2 id="experiment-title">版を選ぶ</h2>
+      <fieldset id="options"><legend>個別演出</legend></fieldset>
+      <button type="button" id="reset">数式のみへ戻す</button>
+      <a id="save" download="ukiyoe-print.png" href="#experiment">PNGを保存</a>
+    </div>
+    <canvas id="preview" role="img" aria-label="選択した版画演出のプレビュー"></canvas>
+  </section>
+</main>
+<script type="module" src="compare.mjs"></script>
+</html>
