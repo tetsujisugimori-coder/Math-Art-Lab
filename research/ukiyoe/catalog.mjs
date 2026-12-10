@@ -31,7 +31,7 @@ export const references = {
   },
   dance: {
     title: '北斎漫画 三編「踊り」', institution: 'すみだ北斎美術館', date: '1815年', rights: '資料の画像は外部で参照',
-    url: 'https://hokusai-museum.jp/modules/Collection/collections/view/95',
+    url: 'https://hokusai-museum.jp/modules/Collection/collections/view/95?lang=ja',
     note: '菅笠を着けた踊り手の連続ポーズを参照。重心の移動と袖・裾の位相差を別々に調整できる。',
   },
   ghost: {

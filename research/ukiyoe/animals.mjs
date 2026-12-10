@@ -1,4 +1,4 @@
-import { brush, graph, ink, mix, oval, paper, part, segment, smooth, TAU, transform } from './geometry.mjs';
+import { brush, contour, graph, ink, mix, oval, paper, part, sample, segment, smooth, TAU, transform } from './geometry.mjs';
 
 const repeat = (count, make) => Array.from({ length: count }, (_, i) => make(i));
 const sumi = '#352c27';
@@ -100,7 +100,10 @@ export function frogPose(time, jump) {
   const crouch = smooth((time - .10) / .15) * (1 - smooth((time - .25) / .09));
   const landing = smooth((time - .73) / .06) * (1 - smooth((time - .80) / .16));
   const lift = -4 * 138 * jump * flight * (1 - flight);
-  return { x: 249 + 274 * flight, y: 318 + lift + 12 * crouch + 10 * landing, lift, crouch, landing,
+  const baseY = 318 + lift;
+  const crouchOffset = 12 * crouch;
+  const landingOffset = 10 * landing;
+  return { x: 249 + 274 * flight, y: baseY + crouchOffset + landingOffset, baseY, crouchOffset, landingOffset, lift, crouch, landing,
     angle: (-.3 + .52 * flight) * Math.sin(Math.PI * flight), stretch: Math.sin(Math.PI * flight) };
 }
 
@@ -150,9 +153,11 @@ export const frog = {
         segment([x - 24, y], [x + 26, y + 4], '#b4b58c', 1.2),
       ]),
     ]),
-    part('trajectory', '重心の跳躍軌道', 'x=249+274u、y=318−4·138·H·u(1−u)', ({ jump, trail }) => trail ? [
+    part('trajectory', '基準放物線と姿勢補正後の軌道', '茶：基準放物線。青緑：しゃがみ込みと着地を加えた描画重心。', ({ jump, trail }) => trail ? [
       graph((x) => { const u = (x - 249) / 274; return 318 - 4 * 138 * jump * u * (1 - u); }, 249, 523,
-        '#88462f', 1.6, 'y=318−552H·((x−249)/274)(1−(x−249)/274)'),
+        '#88462f', 2.5, '基準 y=318−552H·u(1−u)'),
+      { ...contour(sample((t) => { const { x, y } = frogPose(t, jump); return [x, y]; }, 0, 1, 160),
+        'none', '#246864', 1.6, false, '描画中心 (x(t), 基準y(t)+12·しゃがみ(t)+10·着地(t))'), domain: [0, 1] },
     ] : []),
     part('shadow', '着地面の影', '重心の x と滞空高度に応じた楕円', ({ time, jump }) => {
       const pose = frogPose(time, jump);

@@ -46,6 +46,7 @@
             <input id="time" type="range" min="0" max="1" step="0.001" value="0">
             <output id="time-value" for="time"></output>
           </div>
+          <p id="frog-track" hidden></p>
         </div>
         <div class="controls">
           <div class="mode-switch" aria-label="鑑賞モード">
@@ -91,8 +92,9 @@
               <label for="layer">数式と描画部位 <select id="layer"></select></label>
               <label><input id="show-layer" type="checkbox"> 選択した部位を描く</label>
               <p id="formula" class="formula"></p>
-              <details>
+              <details id="coordinate-details">
                 <summary>定義域・制御点・生成式</summary>
+                <p id="coordinate-time"></p>
                 <div id="formula-points"></div>
               </details>
               <form id="layer-editor" hidden>

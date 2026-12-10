@@ -1,5 +1,6 @@
 import { references, works } from './catalog.mjs';
-import { buildScene, clamp, editShape, mix, neutralEdit, quadratic, smooth, validateEdit } from './geometry.mjs';
+import { frogPose } from './animals.mjs';
+import { buildScene, clamp, mix, neutralEdit, quadratic, smooth, validateEdit } from './geometry.mjs';
 import { paintCanvas, sceneStats, svgScene } from './render.mjs';
 
 const byId = (id) => document.getElementById(id);
@@ -8,6 +9,7 @@ const picture = byId('picture');
 const canvas = byId('canvas');
 const vector = byId('vector');
 const layerSelect = byId('layer');
+const coordinateDetails = byId('coordinate-details');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const baseQuadratic = { a: .002, b: 0, c: 220, lo: 180, hi: 580, minY: 0, maxY: 470, color: '#8f332a' };
 const format = (n, precision = 3) => Number(n.toFixed(precision)).toString();
@@ -22,6 +24,7 @@ let motion = false;
 let assemblyTimer = 0;
 let transition = 0;
 let addedCount = 0;
+let inspectionRows;
 
 const modeNames = { art: '完成作品', graph: '関数グラフ', build: '組立', edit: '編集' };
 const roomNames = ['すべて', '風景画', '動物画', '人物・キャラクター', '妖怪画', '動く浮世絵'];
@@ -86,15 +89,18 @@ function originalScene(level = state.level) {
   return buildScene(work, { level });
 }
 
-function currentScene() {
+function currentScene(inspect) {
   return buildScene(work, {
     time: state.time, level: state.level, values: state.values, edits: state.edits, hidden: state.hidden,
-    muted: state.muted, added: state.added, count: mode === 'build' ? state.step : Infinity,
+    muted: state.muted, added: state.added, count: mode === 'build' ? state.step : Infinity, inspect,
   });
 }
 
 function render() {
-  const scene = currentScene();
+  const inspect = ['graph', 'edit'].includes(mode) && (!inspectionRows || coordinateDetails.open)
+    ? { id: state.layer, shapes: [] }
+    : undefined;
+  const scene = currentScene(inspect);
   const graphical = mode === 'graph';
   const showSVG = graphical || mode === 'edit' || backend === 'svg';
   canvas.hidden = showSVG;
@@ -105,62 +111,110 @@ function render() {
   else paintCanvas(canvas, scene);
   byId('time-value').textContent = (state.time * (work.motion ?? 0)).toFixed(2) + ' 秒';
   byId('time').value = state.time;
+  const track = byId('frog-track');
+  const showTrack = work.id === 'frog' && state.values.trail && !state.hidden.has('trajectory');
+  track.hidden = !showTrack;
+  if (showTrack) {
+    const { x, baseY, crouchOffset, landingOffset, y } = frogPose(state.time, state.values.jump);
+    setText(track, '茶＝基準放物線、青緑＝姿勢補正後の軌道。' +
+      ' 現在の x ' + format(x, 2) + '、y ' + format(baseY, 2) + ' ＋ しゃがみ ' + format(crouchOffset, 2)
+      + ' ＋ 着地 ' + format(landingOffset, 2) + ' ＝ ' + format(y, 2));
+  }
   const stats = sceneStats(scene);
   byId('print-caption').textContent = mode === 'art'
     ? work.sub + '　/　関数グラフ絵画'
     : modeNames[mode] + '　/　描画要素 ' + stats.elements + '・座標 ' + stats.vertices.toLocaleString('ja-JP');
   picture.dataset.elements = stats.elements;
+  if (inspect) {
+    syncInspection(inspect.shapes);
+    byId('coordinate-time').textContent = work.motion
+      ? '描画と同じ標本時刻 ' + (state.time * work.motion).toFixed(2) + ' 秒'
+      : '描画と同じ静止時刻の標本';
+  }
 }
 
-function updateLayer() {
-  const layer = getLayers().find(({ id }) => id === state.layer);
-  if (!layer) return;
-  byId('show-layer').checked = !state.hidden.has(layer.id);
-  byId('formula').textContent = layer.method;
+function makeInspectionRows(count) {
+  const layerId = state.layer;
   const sampleList = dom('ol');
-  const shapes = layer.make({ ...state.values, level: state.level, time: state.time });
-  for (const [index, shape] of shapes.entries()) {
+  const rows = [];
+  for (let index = 0; index < count; index++) {
     const item = dom('li');
-    const path = state.edits[layer.id] ? editShape(shape, state.edits[layer.id]) : shape;
-    const bounds = path.points.reduce(([min, max], [, y]) => [Math.min(min, y), Math.max(max, y)], [Infinity, -Infinity]);
-    const domain = shape.domain ? ' ／変数 ' + shape.domain.map((n) => format(n)).join('〜') : '';
     const row = dom('div', 'shape-row');
     const label = dom('label');
     const visible = dom('input');
     visible.type = 'checkbox';
-    visible.checked = !state.muted[layer.id]?.has(index);
     visible.addEventListener('change', () => {
-      const mute = state.muted[layer.id] ??= new Set();
+      const mute = state.muted[layerId] ??= new Set();
       if (visible.checked) mute.delete(index);
       else mute.add(index);
       render();
     });
     label.append(visible, '要素 ' + (index + 1) + ' を描く');
     row.append(label);
+    let focus;
     if (mode === 'graph') {
-      const focus = dom('button', '', '輪郭を強調');
+      focus = dom('button', '', '輪郭を強調');
       focus.type = 'button';
-      focus.setAttribute('aria-pressed', String(state.shape === index));
       focus.addEventListener('click', () => {
         state.shape = state.shape === index ? null : index;
-        for (const button of sampleList.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
-        focus.setAttribute('aria-pressed', String(state.shape === index));
         render();
       });
       row.append(focus);
     }
-    const samples = [0, Math.floor((path.points.length - 1) / 2), path.points.length - 1].map((i) => '(' + path.points[i].map((n) => format(n)).join(', ') + ')');
-    item.append(row, dom('span', '', shape.source + domain + ' ／標本 y ' + bounds.map((n) => format(n)).join('〜')),
-      dom('span', 'sample-coordinates', '描画座標の例 ' + samples.join(' → ')));
-    if (shape.parameters?.length) {
-      const points = dom('ul');
-      for (const coordinates of shape.parameters) points.append(dom('li', '', coordinates));
-      item.append(points);
-    }
+    const description = dom('span');
+    const samples = dom('span', 'sample-coordinates');
+    const parameters = dom('ul');
+    item.append(row, description, samples, parameters);
+    rows.push({ visible, focus, description, samples, parameters, lastParameters: '' });
     sampleList.append(item);
   }
-  if (!shapes.length) sampleList.append(dom('li', '', '現在のパラメーターで表示する座標はありません。'));
+  if (!count) sampleList.append(dom('li', '', '現在のパラメーターで表示する座標はありません。'));
   byId('formula-points').replaceChildren(sampleList);
+  return { layerId, mode, rows };
+}
+
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
+function syncInspection(shapes) {
+  if (inspectionRows?.layerId !== state.layer || inspectionRows.mode !== mode || inspectionRows.rows.length !== shapes.length) {
+    inspectionRows = makeInspectionRows(shapes.length);
+  }
+  for (const [index, path] of shapes.entries()) {
+    const row = inspectionRows.rows[index];
+    row.visible.checked = !state.muted[state.layer]?.has(index);
+    row.focus?.setAttribute('aria-pressed', String(state.shape === index));
+    let min = Infinity;
+    let max = -Infinity;
+    for (const [, y] of path.points) {
+      min = Math.min(min, y);
+      max = Math.max(max, y);
+    }
+    const domain = path.domain ? ' ／変数 ' + path.domain.map((n) => format(n)).join('〜') : '';
+    const samples = [0, Math.floor((path.points.length - 1) / 2), path.points.length - 1]
+      .map((i) => '(' + path.points[i].map((n) => format(n)).join(', ') + ')');
+    setText(row.description, path.source + domain + ' ／標本 y ' + format(min) + '〜' + format(max));
+    setText(row.samples, '描画座標の例 ' + samples.join(' → '));
+    const parameters = path.parameters ?? [];
+    const key = parameters.join('\n');
+    // The controls and list elements remain mounted during playback.
+    if (key !== row.lastParameters) {
+      while (row.parameters.children.length < parameters.length) row.parameters.append(dom('li'));
+      while (row.parameters.children.length > parameters.length) row.parameters.lastElementChild.remove();
+      for (const [i, value] of parameters.entries()) setText(row.parameters.children[i], value);
+      row.lastParameters = key;
+    }
+    row.parameters.hidden = !parameters.length;
+  }
+}
+
+function updateLayer() {
+  const layer = getLayers().find(({ id }) => id === state.layer);
+  if (!layer) return;
+  if (inspectionRows?.layerId !== layer.id || inspectionRows.mode !== mode) inspectionRows = undefined;
+  byId('show-layer').checked = !state.hidden.has(layer.id);
+  byId('formula').textContent = layer.method;
   writeInputs(transformInputs, state.edits[layer.id] ?? neutralEdit);
   const added = Boolean(layer.userInput);
   writeInputs(quadraticInputs, layer.userInput ?? baseQuadratic);
@@ -408,6 +462,7 @@ byId('level').addEventListener('change', ({ target }) => {
 });
 byId('backend').addEventListener('change', ({ target }) => { backend = target.value; render(); });
 byId('finish').addEventListener('change', ({ target }) => { state.finish = target.checked; render(); });
+coordinateDetails.addEventListener('toggle', () => { if (coordinateDetails.open) render(); });
 byId('show-effects').addEventListener('click', () => { state.compareEffects = !state.compareEffects; updateEffects(); });
 byId('show-levels').addEventListener('click', () => { state.compareLevels = !state.compareLevels; updateLevelComparison(); });
 byId('time').addEventListener('input', ({ target }) => {
@@ -415,9 +470,8 @@ byId('time').addEventListener('input', ({ target }) => {
   state.time = Number(target.value);
   render();
 });
-byId('time').addEventListener('change', updateLayer);
 byId('play-motion').addEventListener('click', () => {
-  if (motion) { stopMotion(); updateLayer(); return; }
+  if (motion) { stopMotion(); return; }
   if (state.time >= 1) state.time = 0;
   motion = true;
   byId('play-motion').textContent = '動きを一時停止';
@@ -426,7 +480,7 @@ byId('play-motion').addEventListener('click', () => {
     const fraction = (now - start) / (work.motion * 1000);
     state.time = work.id === 'frog' ? Math.min(1, fraction) : fraction % 1;
     render();
-    if (state.time >= 1) { stopMotion(); updateLayer(); return; }
+    if (state.time >= 1) { stopMotion(); return; }
     frame = requestAnimationFrame(step);
   };
   frame = requestAnimationFrame(step);
@@ -434,6 +488,7 @@ byId('play-motion').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { stopMotion(); stopAssembly(); updateAssembly(); }
 });
+reducedMotion.addEventListener('change', ({ matches }) => { if (matches) stopMotion(); });
 
 function changeStep(next) {
   state.step = clamp(next, 0, getLayers().length);

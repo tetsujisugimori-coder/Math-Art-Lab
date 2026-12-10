@@ -134,18 +134,23 @@ export function editShape(shape, edit) {
   };
 }
 
-export function buildScene(work, { time = 0, level = work.levels ? 3 : 1, values = work.defaults, edits = {}, hidden = new Set(), muted = {}, count = Infinity, added = [] } = {}) {
-  return [...work.parts, ...added]
-    .filter((layer) => layer.level <= level)
-    .slice(0, count)
-    .filter((layer) => !hidden.has(layer.id))
-    .map((layer) => {
-      const shapes = layer.make({ ...values, time, level });
-      const edit = edits[layer.id];
-      return { ...layer, shapes: shapes
-        .map((shape, index) => ({ ...(edit ? editShape(shape, edit) : shape), index }))
-        .filter((shape) => !muted[layer.id]?.has(shape.index)) };
-    });
+export function buildScene(work, { time = 0, level = work.levels ? 3 : 1, values = work.defaults, edits = {}, hidden = new Set(), muted = {}, count = Infinity, added = [], inspect } = {}) {
+  const frame = { ...values, time, level };
+  const scene = [];
+  const layers = [...work.parts, ...added].filter((layer) => layer.level <= level).slice(0, count);
+  for (const layer of layers) {
+    const isHidden = hidden.has(layer.id);
+    const isInspected = inspect?.id === layer.id;
+    if (isHidden && !isInspected) continue;
+    const edit = edits[layer.id];
+    const shapes = layer.make(frame).map((shape, index) => ({ ...(edit ? editShape(shape, edit) : shape), index }));
+    if (isInspected) inspect.shapes = shapes;
+    if (!isHidden) {
+      const excluded = muted[layer.id];
+      scene.push({ ...layer, shapes: excluded?.size ? shapes.filter(({ index }) => !excluded.has(index)) : shapes });
+    }
+  }
+  return scene;
 }
 
 export function quadratic(id, { a, b, c, lo, hi, minY, maxY, color }) {

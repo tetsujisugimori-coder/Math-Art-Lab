@@ -99,7 +99,8 @@ test('動きは開始・一時停止・再開でき、表情プリセットが�
   await page.locator('#layer').selectOption('trajectory');
   await expect(page.locator('#picture [data-layer=trajectory] path')).toHaveCount(0);
   await page.locator('#param-trail').press('End');
-  await expect(page.locator('#picture [data-layer=trajectory] path')).toHaveCount(1);
+  await expect(page.locator('#picture [data-layer=trajectory] path')).toHaveCount(2);
+  await expect(page.locator('#frog-track')).toContainText('しゃがみ');
   await page.locator('[data-work=faces]').click();
   await page.getByRole('button', { name: '編集', exact: true }).click();
   const starting = await page.locator('#picture [data-layer=mouth] path').first().getAttribute('d');

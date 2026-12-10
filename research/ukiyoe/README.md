@@ -23,7 +23,7 @@ Windows 確認 ZIP を展開し、`START.cmd` を開く。`index.html` をブラ
 | UKI-03 百面相 | [北斎漫画 十編「百面相」、1819年、ジャパンサーチ／立命館大学ARC、Leiden RV 1353-43B-10・コマ018の左上段](https://jpsearch.go.jp/en/item/arc_books-RV_1353_43B_10_?info=https://www.arc.ritsumei.ac.jp/images/PB/Scaler/iiif/Leiden!Books!Drawer!1353-43B!1353-43B-10!1353-43B-10_018/info.json) | 同じ顔の三次曲線で眉と口を変形し、眼の楕円半径と額の余弦を調整。表情に左右差を付けられる。 |
 | UKI-04 跳ねる蛙 | [北斎漫画 初編の二匹の蛙、1814年、太田記念美術館掲載図](https://otakinen-museum.note.jp/n/n29a8b217ba59) | 放物線の重心、三次式で繋ぐ関節と指、回転楕円の眼。跳躍高と軌道表示を調整。 |
 | UKI-05 神奈川沖浪裏 | [富嶽三十六景 神奈川沖浪裏、The Met JP1847、1830–32年頃、Public Domain](https://www.metmuseum.org/art/collection/search/45434) | 波の胴は三次曲線、波頭は正弦と三次式による枝、飛沫は放物線に配した回転楕円。舟を回転・移動して配置。 |
-| UKI-06 笠の舞 | [北斎漫画 三編「雀踊り」、1815年、すみだ北斎美術館](https://hokusai-museum.jp/modules/Collection/collections/view/95) | 肩・腰・足の周期運動、三次曲線で膝・袖をつなぐ。身体の振り幅と布の位相差を別操作。 |
+| UKI-06 笠の舞 | [北斎漫画 三編「雀踊り」、1815年、すみだ北斎美術館](https://hokusai-museum.jp/modules/Collection/collections/view/95?lang=ja) | 肩・腰・足の周期運動、三次曲線で膝・袖をつなぐ。身体の振り幅と布の位相差を別操作。 |
 | UKI-07 夜の小平二 | [百物語 こはだ小平二、ミネアポリス美術館 56.52.3、Public Domain](https://raw.githubusercontent.com/artsmia/collection/main/objects/65/65734.json) | 頭蓋と指の三次曲線、回転楕円の眼窩、二次式の歯列。骸骨・念珠・蚊帳を選定の根拠とし、顎と頭蓋の伸縮を調整。 |
 
 - [landscapes.mjs](landscapes.mjs)、[animals.mjs](animals.mjs)、[people.mjs](people.mjs) に作品ごとの定義と制御点がある。
