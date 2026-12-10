@@ -1,6 +1,7 @@
 """Create a portable ZIP or audit a ZIP in place without extracting it."""
 
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -51,10 +52,24 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("--pack", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--edition", type=Path, help="Write an external edition manifest for an identified workshop ZIP.")
+    parser.add_argument("--previous", help="Preceding edition ID retained as historical evidence.")
     args = parser.parse_args()
     if args.pack:
         pack(args.pack, args.archive)
-    report = json.dumps(audit(args.archive), ensure_ascii=False, indent=2) + "\n"
+    inspection = audit(args.archive)
+    if args.edition:
+        if not args.pack:
+            parser.error("--edition requires --pack so the creation time is recorded during packaging")
+        with ZipFile(args.archive) as archive:
+            pin = json.loads(archive.read("edition-pin.json"))
+        edition = {**pin, "zipSha256": inspection["sha256"], "zipBytes": inspection["bytes"],
+                   "zipFile": args.archive.name, "createdAt": datetime.now(timezone.utc).isoformat(),
+                   "previousEditionId": args.previous}
+        with args.edition.open("x", encoding="utf-8", newline="\n") as stream:
+            json.dump(edition, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+    report = json.dumps(inspection, ensure_ascii=False, indent=2) + "\n"
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         with args.report.open("x", encoding="utf-8", newline="\n") as stream:

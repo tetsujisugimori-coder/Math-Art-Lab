@@ -1,8 +1,16 @@
 name: Ukiyo-e motion research
 
 on:
-  push:
-    branches: [research/ukiyoe-motion-workshop]
+  workflow_dispatch:
+    inputs:
+      source_head:
+        description: Full approved candidate commit SHA
+        required: true
+        type: string
+      source_tree:
+        description: Full approved candidate tree SHA
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,15 +31,22 @@ jobs:
         with:
           node-version: '24'
       - name: Record source revision
-        run: git log -1 --format="%H %T"
+        env:
+          EXPECTED_HEAD: ${{ inputs.source_head }}
+          EXPECTED_TREE: ${{ inputs.source_tree }}
+        run: |
+          git log -1 --format="%H %T"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
-      - run: node --test research/ukiyoe-motion/project.test.mjs
+      - run: node --test research/ukiyoe-motion/project.test.mjs research/ukiyoe-motion/edition.test.mjs
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test e2e/ukiyoe.spec.ts e2e/ukiyoe-sync.spec.ts
       - run: npx playwright test --config playwright.production.config.ts e2e-production/ukiyoe.spec.ts e2e-production/ukiyoe-motion.spec.ts
+      - run: node --test research/ukiyoe-motion/films/verify.test.mjs
       - run: node research/ukiyoe-motion/films/verify.mjs
       - run: node research/ukiyoe-motion/package.mjs test-results/ukiyoe-motion-windows
       - run: node research/ukiyoe-motion/smoke.mjs test-results/ukiyoe-stage2-smoke test-results/ukiyoe-motion-windows
