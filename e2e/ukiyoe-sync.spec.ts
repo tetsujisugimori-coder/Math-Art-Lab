@@ -94,7 +94,10 @@ test('蛙の着地で停止し、猫は周期境界を越えて連続再生す�
   for (const [work, shouldStop] of [['frog', true], ['cat', false]] as const) {
     await page.goto(studio + '#' + work);
     const time = page.locator('#time');
-    await time.fill('0.96');
+    await time.evaluate((input: HTMLInputElement) => {
+      input.value = '0.96';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     const play = page.locator('#play-motion');
     await play.click();
     if (shouldStop) {
