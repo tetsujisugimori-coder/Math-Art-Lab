@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>数式浮世絵工房｜動きと間の比較展示</title>
+  <script type="application/json" id="edition-pin">null</script>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#gallery">作品の比較へ</a>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="#gallery">数式浮世絵工房</a>
+      <nav aria-label="展示内の案内"><a href="#curves">時間と編集</a><a href="#evaluation">美術評価</a><a href="#device">実機試験</a><a href="#sources">原典・資料</a></nav>
+    </div>
+  </header>
+  <main class="shell">
+    <section id="gallery" aria-labelledby="title">
+      <div class="intro">
+        <div>
+          <h1 id="title">動きと間の比較展示</h1>
+          <p>同じ数式画を、動き・時間配分・構図を変えて見比べる。</p>
+        </div>
+        <fieldset class="work-picker">
+          <legend>作品</legend>
+          <label><input type="radio" name="work" value="fuji" checked><span>赤富士</span></label>
+          <label><input type="radio" name="work" value="frog"><span>跳ねる蛙</span></label>
+          <label><input type="radio" name="work" value="wave"><span>神奈川沖浪裏</span></label>
+        </fieldset>
+      </div>
+      <div class="comparison-controls" aria-label="比較条件のプリセット">
+        <button type="button" data-study="still">静止と微動</button>
+        <button type="button" data-study="pacing">時間配分だけ</button>
+        <button type="button" data-study="camera">カメラだけ</button>
+        <button type="button" data-study="paper">質感だけ</button>
+        <button type="button" data-study="format">縦構図</button>
+        <button type="button" id="swap">左右を入れ替え</button>
+      </div>
+      <div class="transport" role="group" aria-label="共通の再生操作">
+        <button type="button" class="primary" id="play">再生</button>
+        <button type="button" id="reset" aria-label="時刻を最初に戻す">先頭</button>
+        <label class="seek"><span>共通時刻</span><input id="seek" type="range" min="0" max="7" value="0" step=".001"></label>
+        <output for="seek" id="clock">0.00 / 7.00 秒</output>
+        <label>速度<select id="rate"><option value="0.25">¼ ×</option><option value="0.5">½ ×</option><option value="1" selected>1 ×</option><option value="1.5">1.5 ×</option><option value="2">2 ×</option></select></label>
+        <label class="loop"><input id="loop" type="checkbox">ループ</label>
+      </div>
+      <div class="frames">
+        <template id="panel-template">
+          <article class="frame">
+            <div class="frame-head">
+              <h2></h2>
+              <label>動作<select data-control="motion"></select></label>
+            </div>
+            <figure>
+              <div class="frame-art"><canvas role="img"></canvas></div>
+              <figcaption></figcaption>
+            </figure>
+            <details class="view-options">
+              <summary>時間・構図・質感を編集</summary>
+              <div class="controls">
+                <label>変化する対象<select data-control="subject"></select></label>
+                <label>時間関数<select data-control="pacing"></select></label>
+                <label>カメラ<select data-control="camera"></select></label>
+                <label>画面比率<select data-control="format"></select></label>
+                <label>余白・見切れ<select data-control="fit"></select></label>
+                <label>紙の質感<select data-control="paper"></select></label>
+              </div>
+            </details>
+          </article>
+        </template>
+      </div>
+      <p class="measurement" id="conditions"></p>
+    </section>
+
+    <section class="study-section" id="curves" aria-labelledby="time-heading">
+      <div class="section-heading">
+        <h2 id="time-heading">時間関数と編集</h2>
+        <p>横軸は共通時刻、縦軸は動作の位相。キーは共通時刻で補間します。</p>
+      </div>
+      <div class="curves-card">
+        <div class="phase-values"><span id="left-phase"></span><span id="right-phase"></span></div>
+        <svg id="graph" viewBox="0 0 360 114" role="img" aria-label="左右の時間関数。曲線の選択名と現在値は上の行に表示。">
+          <path class="grid" d="M31 12H345M31 50H345M31 88H345M31 12V88"></path>
+          <text x="12" y="16">1</text><text x="12" y="92">0</text>
+          <text id="left-tick" x="31" y="107">0 秒</text><text id="right-tick" x="345" y="107" text-anchor="end">7 秒</text>
+          <path id="graph-right" class="curve right"></path>
+          <path id="graph-left" class="curve left"></path>
+          <path id="graph-now" class="cursor"></path>
+        </svg>
+      </div>
+      <div class="configuration">
+        <section aria-labelledby="base-heading">
+          <h3 id="base-heading">左右で共通の設定</h3>
+          <div class="controls">
+            <label>映像時間（秒）<input id="duration" type="number" min="1" max="30" step=".1" value="7"></label>
+            <label>精細度<select id="detail"><option value="1">低</option><option value="2">中</option><option value="3">高</option></select></label>
+          </div>
+          <div class="controls" id="coefficients"></div>
+        </section>
+        <section aria-labelledby="keys-heading">
+          <h3 id="keys-heading">キーフレーム</h3>
+          <div class="controls">
+            <label>対象の比較枠<select id="key-side"><option value="right">右</option><option value="left">左</option></select></label>
+            <label>項目<select id="key-channel"></select></label>
+          </div>
+          <div class="key-strip" id="key-strip" aria-label="設定点を共通時刻に配置した図"></div>
+          <ol class="keys" id="keys"></ol>
+          <div class="button-row">
+            <button type="button" id="add-key">現在時刻に点を追加</button>
+            <button type="button" id="undo">設定を元に戻す</button>
+          </div>
+        </section>
+      </div>
+      <div class="button-row">
+        <button class="primary" type="button" id="save-settings">設定JSONを保存</button>
+        <label class="file-control">設定JSONを開く<input type="file" id="load-settings" accept=".json,application/json"></label>
+        <button type="button" id="save-left">左の静止画（PNG）</button>
+        <button type="button" id="save-right">右の静止画（PNG）</button>
+      </div>
+      <p role="status" id="settings-status"></p>
+    </section>
+    
+    <section id="video-gallery" class="study-section" aria-labelledby="video-heading" hidden>
+      <div class="section-heading"><h2 id="video-heading">比較映像</h2><p>固定時刻から書き出した動画。</p></div>
+      <label>映像・形式<select id="video-choice"></select></label>
+      <video id="video" controls playsinline preload="metadata"></video>
+      <p id="video-status" role="status"></p>
+      <div class="button-row">
+        <button type="button" id="retry-video">再試行</button>
+        <a href="#gallery">数式再生へ</a>
+        <a href="./relief/index.html">浪裏の平面・2.5D・3Dを比較</a>
+        <a href="./STUDY-NOTES.md">比較条件と研究所見</a>
+      </div>
+    </section>
+    
+    <section id="evaluation" class="study-section" aria-labelledby="evaluation-heading">
+      <div class="section-heading"><h2 id="evaluation-heading">美術評価</h2><p>各分野を独立に記録します。未評価欄は空欄で保存できます。</p></div>
+      <form id="evaluation-form">
+        <div class="controls">
+          <label>対象<select name="target" id="rating-target"><option value="both">左右の比較</option><option value="left">左の単独鑑賞</option><option value="right">右の単独鑑賞</option></select></label>
+          <label>制作目的<select name="purpose"><option value="A">A 原画の再構成</option><option value="B">B 特徴を抽出した簡略表現</option><option value="C">C 独自の翻案</option><option value="D">D 数学優先の実験</option></select></label>
+          <label>評価者<select name="reviewer"><option value="human">人間</option><option value="ai">AI</option></select></label>
+        </div>
+        <div class="rating-grid" id="rating-grid"></div>
+        <label class="notes">鑑賞メモ<textarea name="notes" rows="3" maxlength="4000"></textarea></label>
+        <div class="button-row">
+          <button type="submit" class="primary">評価を保存</button>
+          <button type="button" id="rating-json">JSON</button>
+          <button type="button" id="rating-csv">CSV</button>
+          <label class="file-control">評価JSONを読み込む<input type="file" id="rating-import" accept=".json,application/json"></label>
+        </div>
+      </form>
+      <p role="status" id="rating-status"></p>
+      <ol class="ratings" id="ratings"></ol>
+    </section>
+    
+    <section id="device" class="study-section" aria-labelledby="device-heading">
+      <div class="section-heading">
+        <h2 id="device-heading">iPhone・VoiceOver試験</h2>
+        <p>実機で観測した項目を記録します。初期値はすべて NOT_TESTED です。</p>
+      </div>
+      <p id="device-edition"></p>
+      <div class="button-row">
+        <label class="file-control">配布ZIPの外部目録を開く<input type="file" id="device-manifest" accept=".json,application/json"></label>
+        <label class="file-control">配布ZIPのSHA-256を計算<input type="file" id="device-zip" accept=".zip,application/zip"></label>
+        <label class="file-control">保存済み試験票を照合<input type="file" id="device-import" accept=".json,application/json"></label>
+      </div>
+      <p id="device-zip-mode"></p>
+      <form id="device-manual-zip">
+        <div class="controls">
+          <label>PCで計算したZIPのSHA-256<input id="device-zip-sha" name="sha" type="text" required maxlength="64" pattern="[0-9a-fA-F]{64}" spellcheck="false"></label>
+          <label>PCで確認したZIPのバイト数<input id="device-zip-bytes" name="bytes" type="number" required min="1" step="1"></label>
+        </div>
+        <button type="submit">PCの照合値を記録</button>
+      </form>
+      <p id="device-status" role="status"></p>
+      <p id="device-history"></p>
+      <form id="device-form">
+        <div class="controls">
+          <label>端末型番<input name="model" type="text" required maxlength="48" placeholder="iPhoneの機種"></label>
+          <label>OSとバージョン<input name="os" type="text" required maxlength="48" placeholder="iOSのバージョン"></label>
+          <label>Safariのバージョン<input name="browser" type="text" required maxlength="48" placeholder="確認できる範囲"></label>
+        </div>
+        <details class="device-options" open>
+          <summary>観測結果</summary>
+          <div id="device-fields" class="controls"></div>
+        </details>
+        <label class="notes">観測メモ<textarea name="observations" rows="3" maxlength="4000" placeholder="日付は保存時に記録されます。異常や長時間再生の経過などを記入。"></textarea></label>
+        <button type="submit" class="primary">試験票を保存してJSONを出力</button>
+      </form>
+    </section>
+
+    <section id="sources" class="study-section" aria-labelledby="sources-heading">
+      <div class="section-heading"><h2 id="sources-heading">原典と数式</h2></div>
+      <div class="source-layout">
+        <figure id="source-figure" hidden><img id="source-image" alt=""><figcaption id="credit"></figcaption></figure>
+        <div>
+          <h3 id="source-title"></h3>
+          <p id="source-note"></p>
+          <p id="source-math"></p>
+          <a id="source-link" href="">所蔵館の資料を開く</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="shell">
+    <span>Math-Art-Lab</span>
+    <span>数式浮世絵 第3次研究</span>
+  </footer>
+</body>
+</html>
