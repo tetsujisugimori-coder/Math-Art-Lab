@@ -96,6 +96,10 @@ function currentScene(inspect) {
   });
 }
 
+function usesWaveFrameLimit() {
+  return work.id === 'wave' && state.level === 3 && (mode === 'graph' || mode === 'edit');
+}
+
 function render() {
   const inspect = ['graph', 'edit'].includes(mode) && (!inspectionRows || coordinateDetails.open)
     ? { id: state.layer, shapes: [] }
@@ -109,7 +113,8 @@ function render() {
   picture.classList.toggle('finished', state.finish && mode === 'art');
   if (showSVG) vector.replaceChildren(svgScene(scene, { grid: graphical, selected: highlight, selectedShape: state.shape }));
   else paintCanvas(canvas, scene);
-  byId('time-value').textContent = (state.time * (work.motion ?? 0)).toFixed(2) + ' 秒';
+  const renderedTime = (state.time * (work.motion ?? 0)).toFixed(2) + ' 秒';
+  setText(byId('time-value'), renderedTime + (usesWaveFrameLimit() ? ' ／ 描画・座標は最大24 fpsで同時更新' : ''));
   byId('time').value = state.time;
   const track = byId('frog-track');
   const showTrack = work.id === 'frog' && state.values.trail && !state.hidden.has('trajectory');
@@ -127,9 +132,9 @@ function render() {
   picture.dataset.elements = stats.elements;
   if (inspect) {
     syncInspection(inspect.shapes);
-    byId('coordinate-time').textContent = work.motion
-      ? '描画と同じ標本時刻 ' + (state.time * work.motion).toFixed(2) + ' 秒'
-      : '描画と同じ静止時刻の標本';
+    setText(byId('coordinate-time'), work.motion
+      ? '描画と同じ標本時刻 ' + renderedTime
+      : '描画と同じ静止時刻の標本');
   }
 }
 
@@ -183,8 +188,10 @@ function syncInspection(shapes) {
   }
   for (const [index, path] of shapes.entries()) {
     const row = inspectionRows.rows[index];
-    row.visible.checked = !state.muted[state.layer]?.has(index);
-    row.focus?.setAttribute('aria-pressed', String(state.shape === index));
+    const shown = !state.muted[state.layer]?.has(index);
+    if (row.visible.checked !== shown) row.visible.checked = shown;
+    const pressed = String(state.shape === index);
+    if (row.focus && row.focus.getAttribute('aria-pressed') !== pressed) row.focus.setAttribute('aria-pressed', pressed);
     let min = Infinity;
     let max = -Infinity;
     for (const [, y] of path.points) {
@@ -476,10 +483,16 @@ byId('play-motion').addEventListener('click', () => {
   motion = true;
   byId('play-motion').textContent = '動きを一時停止';
   const start = performance.now() - state.time * work.motion * 1000;
+  let paintedAt = -Infinity;
   const step = (now) => {
+    if (usesWaveFrameLimit() && now - paintedAt < 1000 / 24) {
+      frame = requestAnimationFrame(step);
+      return;
+    }
     const fraction = (now - start) / (work.motion * 1000);
     state.time = work.id === 'frog' ? Math.min(1, fraction) : fraction % 1;
     render();
+    paintedAt = now;
     if (state.time >= 1) { stopMotion(); return; }
     frame = requestAnimationFrame(step);
   };

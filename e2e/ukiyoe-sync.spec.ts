@@ -64,7 +64,11 @@ for (const [index, [id, layer]] of moving.entries()) {
     await play.press('Space');
     await expect.poll(async () => (await sample(page, layer)).time).toBeGreaterThan(Number(paused));
     await page.getByRole('button', { name: '編集', exact: true }).click();
-    await page.locator('#parameters input[type=range]').first().press('ArrowRight');
+    const parameter = page.locator('#parameters input[type=range]').first();
+    const previousValue = await parameter.inputValue();
+    await parameter.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(parameter).not.toHaveValue(previousValue);
     await expect(play).toHaveText('動きを一時停止');
     await page.getByRole('button', { name: '完成作品', exact: true }).click();
     await page.locator('#backend').selectOption('svg');
@@ -81,6 +85,8 @@ for (const [index, [id, layer]] of moving.entries()) {
     await expect.poll(async () => Number(await time.inputValue())).toBeLessThan(.5);
     await expect(play).toHaveText('動きを一時停止');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(play).toHaveText('動きを再生');
     await page.setViewportSize({ width: index % 2 ? 1320 : 390, height: 900 });
