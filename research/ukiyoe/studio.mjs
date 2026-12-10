@@ -116,7 +116,7 @@ function render() {
   track.hidden = !showTrack;
   if (showTrack) {
     const { x, baseY, crouchOffset, landingOffset, y } = frogPose(state.time, state.values.jump);
-    setText(track, '茶＝基準放物線、青緑＝姿勢補正後の軌道。' +
+    setText(track, '茶＝基準放物線、青緑＝姿勢補正後の軌道。以下は部位別の編集変換前の重心座標。' +
       ' 現在の x ' + format(x, 2) + '、y ' + format(baseY, 2) + ' ＋ しゃがみ ' + format(crouchOffset, 2)
       + ' ＋ 着地 ' + format(landingOffset, 2) + ' ＝ ' + format(y, 2));
   }
