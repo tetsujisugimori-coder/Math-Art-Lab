@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="北斎の浮世絵を数式で描き、版と動きと映像を比較する実験工房。">
+  <title>数式浮世絵工房｜版と時間</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./studio.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">工房へ移動</a>
+  <header class="masthead">
+    <a class="signature" href="#main"><span class="seal" aria-hidden="true">数</span><span>数式浮世絵工房<small>Math Art Lab</small></span></a>
+    <nav aria-label="工房内の案内">
+      <a href="#gallery">作品</a><a href="#workshop">工房</a><a href="#cinema">短編映像</a><a href="#research">研究資料</a>
+    </nav>
+  </header>
+  <main id="main">
+    <div class="opening">
+      <div><p class="collection">数式浮世絵工房 第2次制作</p><h1>版と時間</h1></div>
+      <p class="subtitle">北斎の七景を数式で描き、重なる版と動きの間を比較する。</p>
+    </div>
+    <section id="workshop" aria-labelledby="work-title">
+      <div class="workbench">
+        <div class="print-view">
+          <div id="frame" class="frame" role="img">
+            <div id="picture" class="picture"></div>
+          </div>
+          <div class="plate-credit"><span id="work-code"></span><span id="view-status"></span></div>
+        </div>
+        <div class="work-notes">
+          <p id="work-room" class="collection"></p>
+          <h2 id="work-title"></h2>
+          <p id="work-about" class="work-about"></p>
+          <div class="selector" id="mode-control" role="group" aria-label="表示モード">
+            <button type="button" data-mode="view" aria-controls="mode-view" aria-pressed="true">鑑賞</button>
+            <button type="button" data-mode="math" aria-controls="mode-math" aria-pressed="false">数式</button>
+            <button type="button" data-mode="assembly" aria-controls="mode-assembly" aria-pressed="false">組立</button>
+            <button type="button" data-mode="edit" aria-controls="mode-edit" aria-pressed="false">編集</button>
+          </div>
+          <div id="mode-view">
+            <div class="split-line">
+              <label>精細度<select id="detail"><option value="1">簡略</option><option value="2">中精細</option><option value="3" selected>高精細</option></select></label>
+              <label>描画方式<select id="renderer"><option value="canvas">Canvas 2D</option><option value="svg">SVG</option></select></label>
+            </div>
+            <label>版画演出<select id="print"></select></label>
+            <details class="effects"><summary>演出の個別切替</summary><div id="print-effects"></div></details>
+            <div class="actions"><button type="button" id="compare" aria-controls="compare-panel" aria-expanded="false">版画演出を並べる</button><a href="#original">原典と比較 ↓</a></div>
+          </div>
+          <div id="mode-math" hidden>
+            <label>部位<select id="math-layer"></select></label>
+            <p id="formula" class="formula"></p><p id="point-detail" class="fine"></p>
+          </div>
+          <div id="mode-assembly" hidden>
+            <label for="assembly">組み立てる部位 <output id="assembly-count" for="assembly"></output></label>
+            <input id="assembly" type="range" min="1" max="1" value="1">
+            <p id="assembly-label" class="fine"></p>
+          </div>
+          <div id="mode-edit" hidden>
+            <div id="coefficients" class="coefficients"></div>
+            <details><summary>数式の線を重ねる</summary>
+              <form id="formula-form" class="formula-form"><label>式の種類<select id="formula-kind" name="kind"><option value="sine">正弦曲線</option><option value="quadratic">二次式</option><option value="ellipse">楕円</option><option value="bezier">三次ベジェ</option></select></label>
+                <p class="fine" id="formula-hint"></p><div id="formula-fields" class="fields"></div>
+                <div class="split-line"><label>線の色 <input name="color" type="color" value="#9f3e31"></label><label>線幅 <input name="width" type="number" min="0.5" max="12" step="0.5" value="2"></label></div>
+                <button id="formula-save" type="submit">曲線を追加</button>
+                <button id="formula-cancel" type="button" hidden>編集を取り消す</button>
+              </form>
+              <ul id="added-layers" class="layer-list"></ul>
+            </details>
+          </div>
+          <div class="play-controls">
+            <label for="time">作品内の時刻 <output id="time-label" for="time">0%</output></label>
+            <input id="time" type="range" min="0" max="1" step="0.001" value="0">
+            <div class="actions"><button type="button" id="play">再生</button><label class="checkbox"><input type="checkbox" id="reduce"> 動きを軽減</label></div>
+          </div>
+        </div>
+      </div>
+      <div id="compare-panel" class="compare-panel" hidden>
+        <h3>同じ形状から刷る四つの版</h3><div id="print-comparisons" class="print-comparisons"></div>
+      </div>
+    </section>
+    <section id="gallery" class="section" aria-labelledby="gallery-title">
+      <div class="section-head"><h2 id="gallery-title">七つの作品</h2><p>選んだ作品を工房で編集できます。</p></div>
+      <ul id="gallery-list" class="gallery-list"></ul>
+    </section>
+    <section id="original" class="section original" aria-labelledby="original-title">
+      <div><p class="collection">参考資料</p><h2 id="original-title">原典と数式画</h2><div id="original-details"></div></div>
+      <div class="original-plates"><div id="original-image"></div><div id="comparison-formula"></div></div>
+    </section>
+    <section id="cinema" class="section" aria-labelledby="cinema-title">
+      <div class="section-head"><h2 id="cinema-title">短編映像館</h2><p>自然な動き、数式の生成過程、立体と照明。</p></div>
+      <div class="cinema-grid">
+        <div><div id="film-view"><video id="video" controls playsinline preload="none" aria-describedby="film-note"></video>
+          <canvas id="film-canvas" role="img" aria-describedby="film-note" hidden>数式から描く場面</canvas></div>
+          <div class="film-info"><div><h3 id="film-title"></h3><p id="film-note"></p></div><a id="film-download" download hidden>映像を保存</a></div>
+          <div class="actions"><button type="button" id="film-mode" aria-controls="film-view" aria-pressed="false">数式から再生</button><button type="button" id="film-play" hidden>再生</button><span id="film-engine" class="fine" role="status"></span></div>
+          <div class="film-controls"><label>映像の位置 <input id="movie-time" type="range" min="0" max="1" step="0.001" value="0"></label>
+            <label>速度<select id="speed"><option value=".5">0.5倍</option><option value="1" selected>1倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option></select></label>
+            <label class="checkbox"><input type="checkbox" id="loop"> 繰り返し</label></div>
+        </div>
+        <ul id="film-list" class="film-list" aria-label="映像を選ぶ"></ul>
+      </div>
+    </section>
+    <section id="timeline" class="section" aria-labelledby="timeline-title">
+      <div class="section-head"><h2 id="timeline-title">映像編集・演出工房</h2><p>鑑賞画面に適用するカメラと色彩を設計します。</p></div>
+      <div class="timeline">
+        <label>イージング<select id="easing"><option value="linear">直線</option><option value="smooth">なめらか</option><option value="hold">静止して切り替え</option></select></label>
+        <label>係数トラック<select id="track"></select></label>
+        <label class="checkbox"><input type="checkbox" id="use-keyframes"> キーフレームを適用</label>
+        <button type="button" id="insert-key">現在の時刻にキーフレームを追加</button>
+        <button type="button" id="motion-preview">工房で確認 ↑</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th scope="col">時刻 %</th><th scope="col">ズーム</th><th scope="col">横移動 %</th><th scope="col">縦移動 %</th><th scope="col">彩度 %</th><th scope="col">係数</th><th scope="col"><span class="sr-only">行操作</span></th></tr></thead><tbody id="keyframes"></tbody></table></div>
+      <div class="actions files">
+        <button type="button" id="undo">編集を戻す</button><button type="button" id="save-project">端末に保存</button><button type="button" id="restore-project">端末から復元</button>
+        <button type="button" id="export-project">設定 JSON</button><label class="upload">設定を読み込む<input id="import-project" type="file" accept=".json,application/json"></label><button type="button" id="export-still">静止画 PNG</button>
+      </div>
+      <p id="project-status" class="status" role="status"></p>
+    </section>
+    <section id="evaluation" class="section" aria-labelledby="evaluation-title">
+      <div class="section-head"><h2 id="evaluation-title">鑑賞の記録</h2><p>制作目的ごとに見どころを言葉にします。</p></div>
+      <form id="evaluation-form">
+        <div class="eval-controls"><label>作品<select id="eval-work" name="work"></select></label><label>制作目的<select name="purpose">
+          <option value="A">A 原画に近づける再構成</option><option value="B">B 特徴を抽出した簡略表現</option><option value="C">C 原画を題材とした独自の翻案</option><option value="D">D 数学的性質を優先する実験</option>
+        </select></label><label>評価者の種別<select name="evaluator"><option>人間</option><option>AI</option></select></label></div>
+        <div id="rubric" class="rubric"></div>
+        <label>感想・比較した演出<textarea name="comment" rows="3" maxlength="2400"></textarea></label>
+        <div class="actions"><button type="submit">評価を記録</button><button type="button" id="eval-json">評価 JSON</button><button type="button" id="eval-csv">評価 CSV</button></div>
+      </form>
+      <p id="evaluation-status" class="status" role="status"></p>
+    </section>
+    <section id="research" class="section" aria-labelledby="research-title">
+      <div class="section-head"><h2 id="research-title">研究資料・端末試験</h2></div>
+      <div class="research-links"><a href="README.md">起動・試験手順</a><a href="STUDY.md">美術・動きの研究記録とiPhone試験票</a><a href="bench/evidence/render-comparison.md">描画性能の実測</a><a href="films/motion-comparison.jpg">動きの比較画像</a><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/issues/74">作業記録</a><a href="https://github.com/tetsujisugimori-coder/Math-Art-Lab/pull/75">第1次制作・原典表示</a></div>
+      <details><summary>iPhone 実機用の試験票</summary>
+        <p>Safariでページを開き、使用OSと結果を記録します。画面幅のシミュレーションと実機の結果は別の誤差・機能として扱います。<br>LANで試すときは、PCの同一ネットワーク上で資料の起動コマンドを使用してください。</p>
+        <form id="device-check"><label>端末・OS・ブラウザー <input name="environment" maxlength="160" placeholder="端末名、OS、Safari ビルドなど"></label><div class="device-grid" id="device-fields"></div><button type="submit">試験票 JSON</button></form>
+      </details>
+    </section>
+  </main>
+  <footer><a href="#main">ページ上部へ</a><span>Math Art Lab · 数式浮世絵工房</span></footer>
+</body>
+</html>
