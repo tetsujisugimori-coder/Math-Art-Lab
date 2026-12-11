@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数式ペーパーアート工房</title>
+<link rel="stylesheet" href="./viewer.css">
+<main>
+  <header class="intro">
+    <div><p class="kicker">数式浮世絵工房</p><h1>紙のかたち</h1></div>
+    <p>同じ数式の輪郭から、切り絵、積層、浮き彫り、折りを制作しました。紙の縁と影が、画面の奥行きをどう変えるか見比べられます。</p>
+  </header>
+  <div class="toolbar">
+    <label>作品<select id="work"><option value="wave">神奈川沖浪裏</option><option value="fuji">赤富士</option><option value="frog">跳ねる蛙</option></select></label>
+    <label>左の平面描画<select id="planar"><option value="canvas">Canvas 2D</option><option value="svg">SVG</option></select></label>
+    <label>右の紙の加工<select id="treatment"><option value="fold">折り・左から採光</option><option value="light-right">折り・右から採光</option><option value="cut">切り絵</option><option value="stack">積層</option><option value="relief">浮き彫り</option><option value="front">浮き彫り・正面</option></select></label>
+  </div>
+  <section class="pair" aria-label="平面とペーパーアート">
+    <figure><div id="flat" class="art" role="img" aria-label="数式による平面描画"></div><figcaption>数式形状の平面描画</figcaption></figure>
+    <figure><img id="still" class="art" width="608" height="376" src="./release/wave/fold.png" alt="神奈川沖浪裏の紙の折り"><figcaption id="still-label">Blender・折り</figcaption></figure>
+  </section>
+  <div class="links">
+    <a id="editable" href="./release/wave/paper.blend" download>編集用 Blend</a>
+    <a id="exchange" href="./release/wave/paper.glb" download>鑑賞用 GLB</a>
+    <a id="geometry" href="./release/wave/geometry.json" download>数式・座標の JSON</a>
+  </div>
+  <section class="model" aria-labelledby="model-title">
+    <h2 id="model-title">折った紙を回す</h2>
+    <div class="toolbar">
+      <button id="load-model" type="button">操作できる立体を表示</button>
+      <label>水平の角度<input id="angle" type="range" min="-42" max="42" value="12" disabled></label>
+      <label>見下ろす角度<input id="tilt" type="range" min="-30" max="30" value="-8" disabled></label>
+      <label>光源方向<input id="light" type="range" min="-1" max="1" step=".05" value="-.6" disabled></label>
+    </div>
+    <div id="three" role="img" aria-label="Three.jsで表示する紙の立体" hidden></div>
+    <p id="status" role="status"></p>
+  </section>
+  <p class="notes">平面と立体は同じ座標データ、同じ描画時刻を使います。紙を折ると高さだけが変化します。Blendでは紙面、縁、墨の線、照明、カメラを編集できます。GLBは折りの形状と色・粗さを収録します。</p>
+</main>
+<script src="./viewer.js" defer></script>
+</html>
