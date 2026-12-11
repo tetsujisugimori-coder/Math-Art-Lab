@@ -1,4 +1,5 @@
 name: Ukiyo-e motion research
+run-name: Ukiyo-e validation ${{ inputs.source_head }} ${{ inputs.source_tree }}
 
 on:
   workflow_dispatch:
@@ -14,15 +15,22 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: ukiyoe-motion-${{ github.ref }}
-  cancel-in-progress: true
+  group: ukiyoe-motion-evidence
+  cancel-in-progress: false
 
 jobs:
   verify:
+    name: Ukiyo-e validation
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      EXPECTED_HEAD: ${{ inputs.source_head }}
+      EXPECTED_TREE: ${{ inputs.source_tree }}
+      UKIYOE_TEST_BUDGET_MS: '990000'
+      UKIYOE_EVIDENCE_ROOT: test-results/ukiyoe-ci/${{ github.run_id }}/${{ github.run_attempt }}/verify
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,23 +38,114 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24'
-      - name: Record source revision
+      - name: Match revision and check duplicate dispatch
+        id: gate
         env:
-          EXPECTED_HEAD: ${{ inputs.source_head }}
-          EXPECTED_TREE: ${{ inputs.source_tree }}
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ukiyoe-ci.mjs run gate 30000 bash tools/ukiyoe-ci-gate.sh
+      - name: Preserve gate evidence
+        if: ${{ !cancelled() && steps.gate.outcome != 'skipped' }}
+        id: gate_snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ukiyoe-${{ github.run_id }}-a${{ github.run_attempt }}-verify-gate
+          path: ${{ env.UKIYOE_EVIDENCE_ROOT }}/gate
+          if-no-files-found: error
+          retention-days: 14
+      - id: dependencies
+        if: ${{ !cancelled() && steps.gate.outcome == 'success' && steps.gate_snapshot.outcome == 'success' }}
+        run: node tools/ukiyoe-ci.mjs run dependencies 120000 npm ci
+      - if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: node tools/ukiyoe-ci.mjs run unit 90000 npm test
+      - if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: node tools/ukiyoe-ci.mjs run types 60000 npm run typecheck
+      - id: build
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: node tools/ukiyoe-ci.mjs run build 90000 npm run build
+      - if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: |
-          git log -1 --format="%H %T"
-          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
-      - run: npm ci
-      - run: npm test
-      - run: npm run typecheck
-      - run: npm run build
-      - run: node --test research/ukiyoe-motion/project.test.mjs research/ukiyoe-motion/edition.test.mjs
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npx playwright test e2e/ukiyoe.spec.ts e2e/ukiyoe-sync.spec.ts
-      - run: npx playwright test --config playwright.production.config.ts e2e-production/ukiyoe.spec.ts e2e-production/ukiyoe-motion.spec.ts
-      - run: node --test research/ukiyoe-motion/films/verify.test.mjs
-      - run: node research/ukiyoe-motion/films/verify.mjs
-      - run: node research/ukiyoe-motion/package.mjs test-results/ukiyoe-motion-windows
-      - run: node research/ukiyoe-motion/smoke.mjs test-results/ukiyoe-stage2-smoke test-results/ukiyoe-motion-windows
+          node tools/ukiyoe-ci.mjs run contracts 60000 node --test \
+            tools/ukiyoe-ci.test.mjs research/ukiyoe-motion/project.test.mjs research/ukiyoe-motion/edition.test.mjs
+      - name: Preserve software evidence
+        id: software_snapshot
+        if: ${{ !cancelled() && steps.dependencies.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ukiyoe-${{ github.run_id }}-a${{ github.run_attempt }}-verify-software
+          path: |
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/dependencies
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/unit
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/types
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/build
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/contracts
+          if-no-files-found: error
+          retention-days: 14
+      - id: browsers
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: node tools/ukiyoe-ci.mjs run browsers 210000 npx playwright install --with-deps chromium webkit
+      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: |
+          node tools/ukiyoe-ci.mjs run development 105000 npx playwright test \
+            e2e/ukiyoe.spec.ts e2e/ukiyoe-sync.spec.ts --reporter=list,json --output="$UKIYOE_EVIDENCE_ROOT/development/playwright"
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ env.UKIYOE_EVIDENCE_ROOT }}/development/results.json
+      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' && steps.build.outcome == 'success' }}
+        run: |
+          node tools/ukiyoe-ci.mjs run production 75000 npx playwright test --config playwright.production.config.ts \
+            e2e-production/ukiyoe.spec.ts e2e-production/ukiyoe-motion.spec.ts --reporter=list,json \
+            --output="$UKIYOE_EVIDENCE_ROOT/production/playwright"
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ env.UKIYOE_EVIDENCE_ROOT }}/production/results.json
+      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: node tools/ukiyoe-ci.mjs run media-controls 60000 node --test research/ukiyoe-motion/films/verify.test.mjs
+      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: |
+          node tools/ukiyoe-ci.mjs run media 85000 node research/ukiyoe-motion/films/verify.mjs "$UKIYOE_EVIDENCE_ROOT/media/results.json"
+      - name: Preserve browser evidence
+        id: browser_snapshot
+        if: ${{ !cancelled() && steps.browsers.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ukiyoe-${{ github.run_id }}-a${{ github.run_attempt }}-verify-browser
+          path: |
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/browsers
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/development
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/production
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/media-controls
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/media
+          if-no-files-found: error
+          retention-days: 14
+      - id: package
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          node tools/ukiyoe-ci.mjs run package 75000 node research/ukiyoe-motion/package.mjs "$UKIYOE_EVIDENCE_ROOT/package/windows"
+      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' && steps.package.outcome == 'success' }}
+        run: |
+          node tools/ukiyoe-ci.mjs run package-smoke 100000 node research/ukiyoe-motion/smoke.mjs \
+            "$UKIYOE_EVIDENCE_ROOT/package-smoke/screens" "$UKIYOE_EVIDENCE_ROOT/package/windows"
+      - name: Preserve distribution evidence
+        id: package_snapshot
+        if: ${{ !cancelled() && steps.package.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ukiyoe-${{ github.run_id }}-a${{ github.run_attempt }}-verify-package
+          path: |
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/package
+            ${{ env.UKIYOE_EVIDENCE_ROOT }}/package-smoke
+          if-no-files-found: error
+          retention-days: 14
+      - name: Aggregate mandatory verdict
+        if: ${{ !cancelled() && steps.gate.outcome != 'skipped' }}
+        env:
+          UKIYOE_CHECKPOINTS: >-
+            {"gate":"${{ steps.gate_snapshot.outcome }}","software":"${{ steps.software_snapshot.outcome }}",
+            "browser":"${{ steps.browser_snapshot.outcome }}","distribution":"${{ steps.package_snapshot.outcome }}"}
+        run: node tools/ukiyoe-ci.mjs summary
+      - name: Preserve final verdict
+        if: ${{ !cancelled() && steps.gate.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ukiyoe-${{ github.run_id }}-a${{ github.run_attempt }}-verify-verdict
+          path: ${{ env.UKIYOE_EVIDENCE_ROOT }}/aggregate.json
+          if-no-files-found: error
+          retention-days: 14
