@@ -1,0 +1,53 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数式浮世絵工房 実機試験票</title><link rel="stylesheet" href="./studio.css">
+<script type="application/json" id="edition-pin">null</script>
+<script type="application/json" id="edition-pins">{}</script>
+<body><header class="top"><a href="./">第4次工房に戻る</a></header><main>
+<h1>配布版の実機試験</h1>
+<p>ZIPと外部目録が対応する版を選びます。観測していない項目は NOT_TESTED のまま記録します。</p>
+<form method="get"><label>確認する配布版<select name="edition" id="select-edition"><option value="1">第1次</option><option value="2">第2次</option><option value="3">第3次</option><option value="4" selected>第4次</option></select></label>
+<button type="submit">版を表示</button></form>
+    <section id="device" class="study-section" aria-labelledby="device-heading">
+      <div class="section-heading">
+        <h2 id="device-heading">iPhone・VoiceOver試験</h2>
+        <p>実機で観測した項目を記録します。初期値はすべて NOT_TESTED です。</p>
+      </div>
+      <p id="device-edition"></p>
+      <div class="button-row">
+        <label class="file-control">配布ZIPの外部目録を開く<input type="file" id="device-manifest" accept=".json,application/json"></label>
+        <label class="file-control">配布ZIPのSHA-256を計算<input type="file" id="device-zip" accept=".zip,application/zip"></label>
+        <label class="file-control">保存済み試験票を照合<input type="file" id="device-import" accept=".json,application/json"></label>
+      </div>
+      <p id="device-zip-mode"></p>
+      <form id="device-manual-zip">
+        <div class="controls">
+          <label>PCで計算したZIPのSHA-256<input id="device-zip-sha" name="sha" type="text" required maxlength="64" pattern="[0-9a-fA-F]{64}" spellcheck="false"></label>
+          <label>PCで確認したZIPのバイト数<input id="device-zip-bytes" name="bytes" type="number" required min="1" step="1"></label>
+        </div>
+        <button type="submit">PCの照合値を記録</button>
+      </form>
+      <p id="device-status" role="status"></p>
+      <p id="device-history"></p>
+      <form id="device-form">
+        <div class="controls">
+          <label>端末型番<input name="model" type="text" required maxlength="48" placeholder="iPhoneの機種"></label>
+          <label>OSとバージョン<input name="os" type="text" required maxlength="48" placeholder="iOSのバージョン"></label>
+          <label>Safariのバージョン<input name="browser" type="text" required maxlength="48" placeholder="確認できる範囲"></label>
+        </div>
+        <details class="device-options" open>
+          <summary>観測結果</summary>
+          <div id="device-fields" class="controls"></div>
+        </details>
+        <label class="notes">観測メモ<textarea name="observations" rows="3" maxlength="4000" placeholder="日付は保存時に記録されます。異常や長時間再生の経過などを記入。"></textarea></label>
+        <button type="submit" class="primary">試験票を保存してJSONを出力</button>
+      </form>
+    </section></main><script type="module">
+import { initDevice } from '../ukiyoe-comparison/device.mjs';
+const selected = new URL(location.href).searchParams.get('edition') ?? '4';
+const pins = JSON.parse(document.getElementById('edition-pins').textContent);
+if (Object.hasOwn(pins,selected)) {
+  document.getElementById('select-edition').value=selected;
+  document.getElementById('edition-pin').textContent=JSON.stringify(pins[selected]);
+}
+initDevice();
+</script></body></html>

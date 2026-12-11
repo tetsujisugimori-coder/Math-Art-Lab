@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>第4次 固定時刻の描画</title>
+<canvas id="output"></canvas>
+<script type="module">
+  import { newProject, materials, printPresets, shapeIdentity } from './scene.mjs';
+  import { paintStudy } from './paint.mjs';
+  const canvas = document.querySelector('#output');
+  window.renderPair = async (settings, mode, seconds, width) => {
+    const left = document.createElement('canvas');
+    const right = document.createElement('canvas');
+    const observed = [paintStudy(left, settings, mode, seconds, false, width),
+      paintStudy(right, settings, mode, seconds, true, width)];
+    canvas.width = width * 2;
+    canvas.height = left.height + left.height % 2;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#f2eadb';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(left, 0, 0);
+    ctx.drawImage(right, width, 0);
+    const sha = async frame => [...new Uint8Array(await crypto.subtle.digest('SHA-256',
+      new TextEncoder().encode(shapeIdentity(frame))))].map(n => n.toString(16).padStart(2,'0')).join('');
+    return { png: canvas.toDataURL('image/png'), shapes: await Promise.all(observed.map(sha)) };
+  };
+  window.makePrintBoard = async work => {
+    const width = 400, height = 247, border = 20, gutter = 12, caption = 34;
+    const treatments = [['無加工の基準版',{}], ...Object.entries(materials).map(([key,[label]])=>[label,{[key]:.83}]),
+      ['余白と紙',printPresets.quiet],['版の刷り跡',printPresets.impression]];
+    const columns = 3;
+    canvas.width = columns * (width + gutter) - gutter + border * 2;
+    canvas.height = Math.ceil(treatments.length / columns) * (height + caption + gutter) + border * 2 + 40;
+    const ctx = canvas.getContext('2d'), shapes = [];
+    ctx.fillStyle='#f2eadb'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle='#25333e'; ctx.font='bold 28px "Yu Gothic UI",sans-serif';
+    ctx.fillText((work==='fuji'?'赤富士':'神奈川沖浪裏')+'　—　同じ数式から刷る',border,39);
+    for (let i=0;i<treatments.length;i+=1) {
+      const [label,print]=treatments[i];
+      const tile=document.createElement('canvas');
+      const frame=paintStudy(tile,{...newProject(work),print},'print',3.5,true,width);
+      const x=border+(i%columns)*(width+gutter), y=59+Math.floor(i/columns)*(height+caption+gutter);
+      ctx.drawImage(tile,x,y);
+      ctx.fillStyle='#25333e'; ctx.font='17px "Yu Gothic UI",sans-serif';
+      ctx.fillText(label,x+2,y+height+24);
+      shapes.push(shapeIdentity(frame));
+    }
+    if (!shapes.every(shape=>shape===shapes[0])) throw new Error('Print board geometry changed.');
+    return canvas.toDataURL('image/png');
+  };
+  window.newProject = newProject;
+</script></html>

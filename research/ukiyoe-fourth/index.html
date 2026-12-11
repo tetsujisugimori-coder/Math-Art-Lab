@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="同じ数式から刷り、折り、動かす。第4次数式浮世絵工房。">
+  <title>第4次数式浮世絵工房</title>
+  <link rel="stylesheet" href="./studio.css">
+  <script type="application/json" id="edition-pin">null</script>
+</head>
+<body>
+  <a class="skip" href="#workbench">作品へ</a>
+  <header class="top">
+    <a href="./" class="brand"><span aria-hidden="true">数</span> 数式浮世絵工房</a>
+    <nav aria-label="工房"><a href="#workbench">比較工房</a><a href="#papers">紙の立体</a><a href="#films">映像</a><a href="#ratings">評価</a><a href="#notes">資料・実機</a></nav>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="edition">Math-Art-Lab ／ 第4次研究展示</p>
+      <h1>同じ数式から、<br>刷り、折り、動かす。</h1>
+      <p>赤富士の静けさ、浪裏の紙の層、蛙の跳躍を、同じ時刻の左右で見比べる。</p>
+    </div>
+    <section id="workbench" aria-labelledby="work-title">
+      <div class="section-head">
+        <div><p class="edition">比較工房</p><h2 id="work-title">赤富士</h2></div>
+        <div class="chooser">
+          <label>作品<select id="work"></select></label>
+          <label>比較条件<select id="mode">
+            <option value="print">木版画の質感</option><option value="cinema">映画的演出</option>
+            <option value="character">キャラクター動作</option><option value="engine">描画エンジンと形状</option>
+          </select></label>
+        </div>
+      </div>
+      <div class="frames">
+        <figure><figcaption><span>基準</span><strong id="left-label">無加工の数式画</strong></figcaption><canvas id="left" aria-label="左の基準版"></canvas></figure>
+        <figure><figcaption><span>比較</span><strong id="right-label">和紙とぼかし摺り</strong></figcaption><div id="right-stage"><canvas id="right" aria-label="右の比較版"></canvas><div id="svg-frame" hidden></div></div></figure>
+      </div>
+      <p id="annotation"></p>
+      <div class="transport">
+        <button id="play" type="button" class="solid">再生</button><button id="restart" type="button">先頭</button>
+        <label class="seek">共通時刻<input id="seek" type="range" min="0" max="7" value="0" step=".01"></label>
+        <output id="clock" for="seek">0.00 / 7.00秒</output>
+        <label class="check"><input id="loop" type="checkbox">繰り返す</label>
+      </div>
+      <details id="editor">
+        <summary>比較条件を編集</summary>
+        <div id="controls"></div>
+        <div class="actions">
+          <button type="button" id="save-config">設定JSON</button><button type="button" id="save-scene">形状データJSON</button>
+          <button type="button" id="save-png">比較画像PNG</button>
+          <label class="upload">設定を開く<input type="file" accept=".json,application/json" id="open-config"></label>
+        </div>
+        <p id="notice" role="status"></p>
+      </details>
+    </section>
+
+    <section id="papers">
+      <div class="section-head"><div><p class="edition">ペーパーアート工房</p><h2>紙は、どの向きから見るか。</h2></div>
+        <label>作品<select id="paper-work"><option value="wave">神奈川沖浪裏</option><option value="fuji">赤富士</option><option value="frog">蛙</option></select></label></div>
+      <div class="paper-grid">
+        <figure><img id="paper-left" src="./paper/release/wave/front.png" alt="浪裏の正面"><figcaption>正面から見た層</figcaption></figure>
+        <figure><img id="paper-right" src="./paper/release/wave/relief.png" alt="浪裏のレリーフ"><figcaption>厚みのある紙のレリーフ</figcaption></figure>
+      </div>
+      <div class="actions"><label>右の処理<select id="paper-mode"><option value="relief">浮き彫り</option><option value="cut">切り絵</option><option value="stack">紙の積層</option><option value="fold">曲げ・折り</option></select></label>
+        <a id="paper-glb" href="./media/paper-wave.glb" download>鑑賞用GLB</a><a id="paper-geometry" href="./media/paper-wave-geometry.json" download>交換用形状データ</a>
+        <a href="./paper/index.html">Three.jsで開いて回転・比較</a></div>
+    </section>
+
+    <section id="films">
+      <div class="section-head"><div><p class="edition">映画と動作の試写</p><h2>間を置く。視点を動かす。</h2></div>
+        <label>短編<select id="film-choice"></select></label></div>
+      <video id="film" controls playsinline preload="none" aria-describedby="film-info"></video>
+      <p id="film-info" role="status"></p>
+      <div class="actions"><button id="film-retry" type="button">再試行</button><a id="film-save" download>ファイルを取得</a><a href="#workbench">数式表示へ</a></div>
+    </section>
+
+    <section id="ratings">
+      <div class="section-head"><div><p class="edition">美術評価・比較</p><h2>6分野を個別に読む。</h2></div><label>表示<select id="chart-mode"><option value="table">軸別表</option><option value="bars">横棒</option><option value="radar">レーダー</option></select></label></div>
+      <p>未評価は空欄。評価者、作品版、演出条件を揃えて比較する。</p>
+      <div class="chooser"><label>左の評価票<select id="rating-a"></select></label><label>右の評価票<select id="rating-b"></select></label>
+        <label class="upload">評価JSONを表示<input type="file" id="rating-import" accept=".json,application/json"></label></div>
+      <div id="chart" aria-live="polite"></div><p id="rating-note" role="status"></p>
+      <div class="actions"><button type="button" id="rating-json">表示中のJSON</button><button type="button" id="rating-csv">表示中のCSV</button>
+        <a href="../ukiyoe-comparison/#evaluation">第3次の評価記録</a></div>
+      <details>
+        <summary>現在の比較条件を評価</summary>
+        <form id="rating-form">
+          <div class="chooser"><label>評価者<select name="reviewer"><option value="human">人間</option><option value="ai">AI</option></select></label>
+            <label>目的<select name="purpose"><option value="A">A・原画の再構成</option><option value="B">B・抽出・簡略化</option><option value="C">C・独自の翻案</option><option value="D">D・数学の実験</option></select></label>
+            <label>対象<select name="target"><option value="both">左右の比較</option><option value="left">左のみ</option><option value="right">右のみ</option></select></label></div>
+          <div id="rating-fields" class="chooser"></div>
+          <label>所見<textarea name="notes" maxlength="2000" rows="3"></textarea></label>
+          <button type="submit">評価票を保存</button>
+        </form>
+      </details>
+    </section>
+
+    <section id="notes">
+      <div class="section-head"><div><p class="edition">資料・実機</p><h2>制作の裏側をたどる。</h2></div></div>
+      <ul class="resources">
+        <li><a href="../ukiyoe/index.html">既存7作品の鑑賞室と数式の組立</a></li>
+        <li><a href="../ukiyoe-comparison/">第3次の全景・キーフレーム・既存短編</a></li>
+        <li><a href="./device.html">第1次〜第4次 iPhone試験票とZIP照合</a></li>
+        <li><a href="./README.md">起動、原典、比較条件と試験手順</a></li>
+        <li><a href="./STUDY.md">研究結果と制作条件</a></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/36490">原典・赤富士（Met）</a></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/45434">原典・神奈川沖浪裏（Met）</a></li>
+      </ul>
+    </section>
+  </main>
+  <footer><span>数式と作品条件を保存し、同じ比較を再生成できます。</span><a href="#workbench">工房へ戻る ↑</a></footer>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>
