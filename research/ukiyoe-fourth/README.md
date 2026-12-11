@@ -24,6 +24,8 @@ Windows では ZIPを展開し、`START.cmd` を開きます。Node.js 20以降�
 
 制作にはリポジトリのソース、PlaywrightとChromium、FFmpeg/FFprobeが必要です。 `node research/ukiyoe-fourth/make-media.mjs --out <空きのある新規出力先> --ffmpeg <実行ファイル> --ffprobe <実行ファイル>`。固定生成では `--fixed` を追加し、改行変換をしないクリーンなcheckoutを使います。出力の各マニフェストに取得した描画モジュールのハッシュと設定・固定時刻・PNG・動画が記録されます。JSON形状は画面座標系、部品、点列、式の情報、描画順と色を持ちます。レンダラーで独自の陰影・合成を行うため、CanvasとSVGやBlenderの各ピクセルは別個に確認します。
 
+編集した設定JSONを再生成する場合は同じコマンドに `--project <設定JSON> --mode character --name frog-edited` を追加します。比較条件は `print`・`character`・`cinema`・`engine`。JSONに含まれる作品・尺・seed・演出を復元し、読み取った元JSONと使用した設定のハッシュを別々に記録します。
+
 第1次の数式形状から新規に描きました。赤富士・神奈川沖浪裏の所蔵館資料は既存のMet提供Public Domain画像を参照し、主要形状の合成には使用していません。 [赤富士](https://www.metmuseum.org/art/collection/search/36490) · [神奈川沖浪裏](https://www.metmuseum.org/art/collection/search/45434)
 
 Three.jsは同梱のMITライセンスを参照してください。システムフォントを優先し、フォントファイルは配布しません。FFmpegとBlenderの実行ファイルは配布ZIPに含まれません。配布版の作成・再編集には用途ごとのツールが必要です。

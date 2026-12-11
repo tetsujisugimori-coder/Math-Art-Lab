@@ -83,8 +83,7 @@ export function solveLeg(hip, goal, first, next, turn = 1) {
 }
 
 const drawLayer = (id, label, shapes) => ({ id, label, method: label, shapes });
-function reasonedRig(project, t) {
-  const jump = worksById.frog.defaults.jump;
+function reasonedRig(project, t, jump) {
   const geometry = frogPose(t, jump);
   const x = geometry.x;
   const y = project.rig === 'path' ? geometry.baseY : geometry.y;
@@ -108,7 +107,9 @@ function reasonedRig(project, t) {
 function creature(project, time, enabled) {
   const t = enabled ? time : 0;
   const work = worksById[project.work];
-  const scene = buildScene(work, { time: project.work === 'frog' ? t : 0, level: project.level });
+  const jump = work.id === 'frog' ? work.defaults.jump * (enabled ? .75 + .5 * project.motion : 1) : null;
+  const values = jump === null ? work.defaults : { ...work.defaults, jump };
+  const scene = buildScene(work, { time: project.work === 'frog' ? t : 0, level: project.level, values });
   if (!enabled) return scene;
   const amplitude = project.motion;
   if (work.id === 'cat') {
@@ -130,9 +131,9 @@ function creature(project, time, enabled) {
       opacity: shape.opacity * (floating ? .64 + .36 * apparition : 1) })) };
     });
   }
-  const rig = reasonedRig(project, t);
+  const rig = reasonedRig(project, t, jump);
   if (project.rig === 'path') {
-    const body = new Set(['hind-back', 'body', 'legs', 'face', 'arms', 'hind-front']);
+    const body = new Set(['farLimbs', 'body', 'frontLimbs', 'face']);
     return scene.map(layer => !body.has(layer.id) ? layer :
       { ...layer, shapes: layer.shapes.map(shape => transform(shape, { y: rig.y - rig.geometry.y })) });
   }
@@ -146,12 +147,13 @@ function creature(project, time, enabled) {
   if (project.overlay) {
     limbs.push(graph(u => {
       const n = (u - 249) / 274;
-      return 318 - 552 * worksById.frog.defaults.jump * n * (1 - n);
+      return 318 - 552 * jump * n * (1 - n);
     }, 249, 523, '#9b392c', 1.5, 'y=318−552·jump·u(1−u)'));
     limbs.push(...[rig.hip, rig.knee, rig.foot, ...rig.fore].map(([x, y]) => oval(x, y, 4.2, 4.2, '#f7e0ad', line, 1)));
     limbs.push(oval(rig.x, rig.y, 5.5, 5.5, '#e3a94d', '#693a2b', 2));
   }
-  return [...scene.filter(layer => layer.id !== 'trajectory'), drawLayer('rig', '関節・接地の対照', limbs)];
+  return scene.filter(layer => layer.id !== 'trajectory').map(layer => layer.id === 'frontLimbs'
+    ? drawLayer('rig', '関節・接地の対照', limbs) : layer);
 }
 
 export const characterWorks = new Set(['frog', 'cat', 'ghost']);
