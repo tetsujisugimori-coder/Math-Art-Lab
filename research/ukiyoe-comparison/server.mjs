@@ -12,7 +12,7 @@ const galleryPath = '/research/ukiyoe-comparison/';
 const legacyPath = '/research/ukiyoe/';
 const sourceFiles = new Set(['geometry.mjs', 'landscapes.mjs', 'animals.mjs', 'render.mjs',
   'catalog.mjs', 'people.mjs', 'reference/fuji.jpg', 'reference/wave.jpg']);
-const galleryFiles = new Set(['index.html', 'capture.html', 'app.mjs', 'project.mjs', 'render.mjs', 'records.mjs', 'device.mjs', 'studio.css']);
+const galleryFiles = new Set(['index.html', 'capture.html', 'app.mjs', 'project.mjs', 'render.mjs', 'records.mjs', 'record-store.mjs', 'device.mjs', 'studio.css']);
 const mime = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.webp': 'image/webp', '.json': 'application/json',

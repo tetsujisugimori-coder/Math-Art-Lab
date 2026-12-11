@@ -1,4 +1,5 @@
 import { download } from './records.mjs';
+import { followRecordChanges, joinRecords, legacyRecords, recordCommitted, recordStore } from './record-store.mjs';
 
 const el = id => document.getElementById(id);
 
@@ -18,7 +19,7 @@ function onFile(id, callback, onError = () => {}, onBegin = () => {}) {
     try {
       if (file.size > 400_000) throw new RangeError('ファイルは400 kB以内です。');
       const parsed = JSON.parse(await file.text());
-      if (selection === request) callback(parsed);
+      if (selection === request) await callback(parsed);
     } catch (error) {
       if (selection === request) {
         onError();
@@ -37,7 +38,7 @@ export function initDevice() {
   let pin = null;
   try { pin = JSON.parse(el('edition-pin').textContent); } catch { /* development UI remains usable */ }
   import('../ukiyoe-motion/edition.mjs').then(module => {
-    const { classifyTicket, deviceChecks, loadTickets, matchManifest, recordId, saveTicket, statuses, ticketSchema,
+    const { classifyTicket, deviceChecks, matchManifest, recordId, statuses, ticketSchema,
       validPin, verifyManifestDigest } = module;
     if (!deviceChecks || !verifyManifestDigest) throw new Error('共通試験の項目定義を利用できません。');
     const checkIds = Object.keys(deviceChecks);
@@ -53,21 +54,52 @@ export function initDevice() {
       return label;
     }));
 
-    function storage() {
-      try { return window.localStorage; } catch { return null; }
+    function legacyTickets() {
+      return joinRecords('device', [], legacyRecords('device'));
     }
 
-    function refresh() {
-      const history = loadTickets(storage());
-      const matching = history.records.filter(record => classifyTicket(record, pin, manifest, checkIds).status === 'MATCH');
-      const withProof = matching.filter(record =>
-        ['browser-file-sha256', 'operator-provided-sha256'].includes(record.zipVerification?.method) &&
-        verifyManifestDigest(manifest, record.zipVerification).status === 'MATCH');
-      el('device-history').textContent = history.status === 'AVAILABLE'
-        ? '端末の保存済み試験票 ' + history.records.length + '件。この配布版と照合できた試験票 ' + matching.length +
-          '件。ZIP照合の来歴付き ' + withProof.length + '件。'
-        : 'このブラウザーの保存領域を読み込めません。';
+    async function storeTicket(record) {
+      try {
+        const { added } = await recordStore.save('device', [record], legacyTickets());
+        if (added) recordCommitted('device');
+        return added ? 'SAVED' : 'ALREADY_PRESENT';
+      } catch (error) {
+        return error.name === 'RecordConflict' ? 'CONFLICT' : 'FAILED / ' + error.name;
+      }
     }
+
+    let refreshSequence = 0;
+    async function refresh() {
+      const sequence = ++refreshSequence;
+      try {
+        const history = joinRecords('device', await recordStore.read('device'), legacyTickets());
+        if (sequence !== refreshSequence) return;
+        const matching = history.records.filter(record => classifyTicket(record, pin, manifest, checkIds).status === 'MATCH');
+        const withProof = matching.filter(record =>
+          ['browser-file-sha256', 'operator-provided-sha256'].includes(record.zipVerification?.method) &&
+          verifyManifestDigest(manifest, record.zipVerification).status === 'MATCH');
+        el('device-history').textContent = '端末の保存済み試験票 ' + history.records.length + '件。この配布版と照合できた試験票 ' +
+          matching.length + '件。ZIP照合の来歴付き ' + withProof.length + '件。競合 ' + history.conflicts.length +
+          '件、形式不明 ' + history.invalid + '件。';
+      } catch {
+        if (sequence === refreshSequence) el('device-history').textContent = 'このブラウザーの保存領域を読み込めません。';
+      }
+    }
+
+    const backup = document.createElement('button');
+    backup.type = 'button';
+    backup.textContent = '試験票の原票を退避';
+    el('device-history').after(backup);
+    backup.addEventListener('click', async () => {
+      try {
+        const originals = legacyRecords('device').originals;
+        let saved = [];
+        try { saved = await recordStore.read('device'); }
+        catch { banner('旧保存領域の原票を退避します。現在の保存領域は読めませんでした。'); }
+        download(JSON.stringify({ schema: 'ukiyoe-device-backup/1', records: saved, originals }, null, 2),
+          'ukiyoe-device-backup.json', 'application/json');
+      } catch { banner('旧保存領域は読めません。個別に出力した試験票JSONを保管してください。'); }
+    });
     function clearVerification() {
       verificationRun++;
       manifest = null;
@@ -149,16 +181,17 @@ export function initDevice() {
       observeZip({ zipSha256: data.get('sha').trim().toLowerCase(), zipBytes: Number(data.get('bytes')) },
         'operator-provided-sha256');
     });
-    onFile('device-import', candidate => {
+    onFile('device-import', async candidate => {
+      const current = verificationRun;
       const result = classifyTicket(candidate, pin, manifest, checkIds);
-      const stored = result.status === 'MATCH' ? saveTicket(storage(), candidate) : result.status + ' / ' + result.reason;
       const hasProof = ['browser-file-sha256', 'operator-provided-sha256'].includes(candidate?.zipVerification?.method) &&
         verifyManifestDigest(manifest, candidate.zipVerification).status === 'MATCH';
-      banner('試験票の照合結果 ' + stored + '。' +
+      const stored = result.status === 'MATCH' ? await storeTicket(candidate) : result.status + ' / ' + result.reason;
+      if (current === verificationRun) banner('試験票の照合結果 ' + stored + '。' +
         (result.status === 'MATCH' && !hasProof ? '読込票にZIP照合の来歴がありません。' : ''));
       refresh();
     });
-    el('device-form').addEventListener('submit', event => {
+    el('device-form').addEventListener('submit', async event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const device = ['model', 'os', 'browser'].map(key => data.get(key).trim());
@@ -173,13 +206,13 @@ export function initDevice() {
         results: Object.fromEntries(checkIds.map(key => [key, data.get(key)])),
       };
       const result = classifyTicket(record, pin, manifest, checkIds);
-      const stored = result.status === 'MATCH' ? saveTicket(storage(), record) : 'UNBOUND';
       download(JSON.stringify(record, null, 2), 'ukiyoe-iphone-' + record.recordId + '.json', 'application/json');
+      const stored = result.status === 'MATCH' ? await storeTicket(record) : 'UNBOUND';
       banner(stored === 'SAVED' ? '対象版と照合して端末に保存しました。JSONも出力しました。'
         : 'JSONを出力しました。端末保存の結果 ' + stored + '。');
       refresh();
     });
-    window.addEventListener('storage', refresh);
+    followRecordChanges('device', refresh);
     refresh();
   }).catch(() => {
     el('device-edition').textContent = '共通試験票モジュールを読み込めません。開発表示の状態は NOT_TESTED です。';

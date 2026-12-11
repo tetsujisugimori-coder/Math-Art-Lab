@@ -107,6 +107,8 @@ input[type="text"] { border: 1px solid var(--edge); background: var(--paper); bo
 .notes { margin: 1rem 0; }
 textarea { width: 100%; padding: .45rem; }
 #video { display: block; max-width: 100%; width: min(100%, 850px); background: var(--ink); margin-block: .65rem; }
+#video-gallery > label { display: grid; gap: .15rem; max-inline-size: 35rem; }
+#video-choice { min-inline-size: 0; max-inline-size: 100%; }
 .source-layout { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 1.2rem; }
 .source-layout img { display: block; max-width: 100%; height: auto; }
 .source-layout figcaption { font-size: .84rem; color: var(--quiet); }

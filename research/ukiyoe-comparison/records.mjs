@@ -1,4 +1,5 @@
 import { validateProject, works } from './project.mjs';
+import { followRecordChanges, joinRecords, legacyRecords, recordCommitted, recordStore } from './record-store.mjs';
 
 export const rubric = {
   mathematics: ['数学', '正確性・簡潔さ・独創性・面白さ'],
@@ -9,7 +10,6 @@ export const rubric = {
   taste: ['個人的嗜好', '好きか・印象に残るか・再鑑賞したいか'],
 };
 const version = 'ukiyoe-evaluation/2';
-const prefix = 'math-art-lab/ukiyoe/evaluation/2/';
 const el = id => document.getElementById(id);
 const sha = /^[a-f0-9]{40}$/;
 const identifier = /^[a-f0-9]{32}$/;
@@ -77,27 +77,21 @@ export function checkEvaluation(record) {
   };
 }
 
-function list() {
-  const records = [];
-  for (let index = 0; index < localStorage.length; index++) {
-    const key = localStorage.key(index);
-    if (!key?.startsWith(prefix)) continue;
-    records.push(checkEvaluation(JSON.parse(localStorage.getItem(key))));
+function normalizedLegacy() {
+  const legacy = legacyRecords('evaluation');
+  const compatible = [];
+  for (const entry of legacy.records) {
+    try { compatible.push(checkEvaluation(entry)); }
+    catch { legacy.invalid++; }
   }
-  return records.sort((a, b) => b.evaluatedAt.localeCompare(a.evaluatedAt));
+  return joinRecords('evaluation', [], { ...legacy, records: compatible });
 }
 
-function persist(record) {
-  const key = prefix + record.id;
-  const previous = localStorage.getItem(key);
-  const payload = JSON.stringify(record);
-  if (previous !== null) {
-    if (previous !== payload) throw new RangeError('既存の評価票と同じIDに別内容があります。');
-    return false;
-  }
-  localStorage.setItem(key, payload);
-  if (localStorage.getItem(key) !== payload) throw new Error('保存後の読戻しに失敗しました。');
-  return true;
+export async function readEvaluations() {
+  const durable = await recordStore.read('evaluation');
+  const result = joinRecords('evaluation', durable, normalizedLegacy());
+  result.records.sort((a, b) => b.evaluatedAt.localeCompare(a.evaluatedAt));
+  return result;
 }
 
 function markInputs() {
@@ -119,9 +113,15 @@ function report(message) {
   el('rating-status').textContent = message;
 }
 
-function refresh() {
+let refreshSequence = 0;
+async function refresh() {
+  const sequence = ++refreshSequence;
   try {
-    const records = list();
+    const { records, conflicts, invalid } = await readEvaluations();
+    if (sequence !== refreshSequence) return;
+    el('rating-integrity').textContent = conflicts.length || invalid
+      ? '競合 ' + conflicts.length + '件、形式不明 ' + invalid + '件。元の記録は残しています。'
+      : '';
     el('ratings').replaceChildren(...records.map(record => {
       const li = document.createElement('li');
       const detail = document.createElement('details');
@@ -139,7 +139,7 @@ function refresh() {
       return li;
     }));
   } catch (error) {
-    report('評価の読込みに失敗しました。' + error.message);
+    if (sequence === refreshSequence) el('rating-integrity').textContent = '評価の読込みに失敗しました。' + error.message;
   }
 }
 
@@ -161,52 +161,69 @@ function csv(records) {
 
 export function initEvaluation(snapshot, edition) {
   markInputs();
+  const integrity = document.createElement('p');
+  integrity.id = 'rating-integrity';
+  integrity.setAttribute('role', 'status');
+  el('ratings').before(integrity);
+  const archive = document.createElement('button');
+  archive.type = 'button';
+  archive.textContent = '旧保存領域の原票を退避';
+  el('rating-json').after(archive);
+  archive.addEventListener('click', () => {
+    try {
+      const { originals } = legacyRecords('evaluation');
+      download(JSON.stringify({ schema: 'ukiyoe-local-record-backup/1', entries: originals }, null, 2),
+        'ukiyoe-evaluation-legacy.json', 'application/json');
+    } catch (error) { report('旧原票を読めません。' + error.message); }
+  });
   refresh();
-  window.addEventListener('storage', event => { if (event.key === null || event.key.startsWith(prefix)) refresh(); });
-  el('evaluation-form').addEventListener('submit', event => {
+  followRecordChanges('evaluation', refresh);
+  el('evaluation-form').addEventListener('submit', async event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const id = [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    let record;
     try {
       const target = data.get('target');
       const current = snapshot(target);
       const selected = edition();
       const distribution = selected ? { sourceHead: selected.head, sourceTree: selected.tree, distributionId: selected.editionId } : null;
       const scores = Object.fromEntries(Object.keys(rubric).map(key => [key, data.get(key) ? Number(data.get(key)) : null]));
-      const record = checkEvaluation({
+      record = checkEvaluation({
         ...current, id, version, evaluatedAt: new Date().toISOString(), scores, distribution, target,
         videoId: target === 'video' ? current.videoId : null,
         purpose: data.get('purpose'), reviewer: data.get('reviewer'), notes: data.get('notes'),
       });
-      persist(record);
+      await recordStore.save('evaluation', [record], normalizedLegacy());
       report('評価を保存し、読戻しを確認しました。');
+      recordCommitted('evaluation');
       refresh();
     } catch (error) {
-      report('評価の保存に失敗しました。' + error.message);
+      if (record) download(JSON.stringify([record], null, 2), 'ukiyoe-evaluation-unsaved.json', 'application/json');
+      report('評価の保存に失敗しました。' + (record ? 'JSON退避を開始しました。' : '') + error.message);
     }
   });
-  el('rating-json').addEventListener('click', () => {
-    try { download(JSON.stringify(list(), null, 2), 'ukiyoe-evaluation.json', 'application/json'); }
+  el('rating-json').addEventListener('click', async () => {
+    try { download(JSON.stringify((await readEvaluations()).records, null, 2), 'ukiyoe-evaluation.json', 'application/json'); }
     catch (error) { report('評価を書き出せません。' + error.message); }
   });
-  el('rating-csv').addEventListener('click', () => {
-    try { download(csv(list()), 'ukiyoe-evaluation.csv', 'text/csv;charset=utf-8'); }
+  el('rating-csv').addEventListener('click', async () => {
+    try { download(csv((await readEvaluations()).records), 'ukiyoe-evaluation.csv', 'text/csv;charset=utf-8'); }
     catch (error) { report('評価を書き出せません。' + error.message); }
   });
   el('rating-import').addEventListener('change', async event => {
     const input = event.target;
     const file = input.files[0];
     if (!file) return;
-    let added = 0;
     try {
       if (file.size > 2_000_000) throw new RangeError('評価JSONのサイズ上限を超えています。');
       const source = JSON.parse(await file.text());
       if (!Array.isArray(source) || source.length > 500) throw new RangeError('評価JSONは最大500票まで読み込めます。');
-      const records = source.map(checkEvaluation);
-      for (const record of records) if (persist(record)) added++;
-      report(added + ' 票を保存しました。同一内容の票は追記しません。');
+      const { added, existing } = await recordStore.save('evaluation', source.map(checkEvaluation), normalizedLegacy());
+      report(added + '票を同じ保存処理で確定しました。同一内容 ' + existing + '件。');
+      if (added) recordCommitted('evaluation');
     } catch (error) {
-      report(added + ' 票を保存した時点で読込みを停止しました。' + error.message);
+      report('取込みを確定できませんでした。元のJSONを引き続き保管してください。' + error.message);
     } finally {
       refresh();
       input.value = '';
