@@ -118,7 +118,7 @@ async function packageFiles(root) {
   return { files: snapshot.length, sha256: sha256(JSON.stringify(snapshot)) };
 }
 
-export async function toolchain({ require, chromium, ffmpeg, ffprobe, lockfile, command }) {
+export async function inspectDependencies(require, lockfile) {
   const lock = JSON.parse(lockfile);
   const dependencies = {};
   const playwrightPackage = require.resolve('playwright/package.json');
@@ -130,6 +130,11 @@ export async function toolchain({ require, chromium, ffmpeg, ffprobe, lockfile, 
     dependencies[name] = { installedVersion: installed.version, lockVersion: declared?.version ?? null,
       integrity: declared?.integrity ?? null, ...await packageFiles(dirname(filename)) };
   }
+  return dependencies;
+}
+
+export async function toolchain({ require, chromium, ffmpeg, ffprobe, lockfile, command }) {
+  const dependencies = await inspectDependencies(require, lockfile);
   const binaries = { chromium: await executable(chromium.executablePath()), ffmpeg: await executable(ffmpeg), ffprobe: await executable(ffprobe) };
   const info = {
     schema: 'ukiyoe-export-toolchain/1',
@@ -144,13 +149,20 @@ export async function toolchain({ require, chromium, ffmpeg, ffprobe, lockfile, 
   return { info, binaries };
 }
 
+function same(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && same(left[key], right[key]));
+}
+
+export function assertDependencies(actual, expected) {
+  if (Object.values(actual).some(value => value.installedVersion !== value.lockVersion) || !same(actual, expected)) {
+    throw new Error('FIXED_DEPENDENCY_MISMATCH: installed Playwright package tree differs.');
+  }
+}
+
 export function assertToolchain(actual, expected) {
-  const same = (left, right) => {
-    if (left === right) return true;
-    if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
-    const keys = Object.keys(left);
-    return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && same(left[key], right[key]));
-  };
   if (Object.values(actual.dependencies).some(value => value.installedVersion !== value.lockVersion) || !same(actual, expected)) {
     throw new Error('FIXED_TOOLCHAIN_MISMATCH: installed dependencies, lockfile, or executable identity differs.');
   }

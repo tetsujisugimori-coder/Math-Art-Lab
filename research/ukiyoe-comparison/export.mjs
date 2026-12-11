@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { assertFixedGit, assertInput, assertToolchain, inspectGit, recordBrowserReads, sealSource,
+import { assertDependencies, assertFixedGit, assertInput, assertToolchain, inspectDependencies, inspectGit, recordBrowserReads, sealSource,
   startCapture, toolchain } from './source-seal.mjs';
 
 const { values } = parseArgs({ options: {
@@ -76,6 +76,9 @@ async function verifyFrameInputs(frames) {
 }
 const fixed = values.mode === 'fixed';
 const seal = await sealSource({ sourceRoot, runnerRoot, mode: values.mode, head: values.head, tree: values.tree });
+if (fixed && !values.toolchain) throw new Error('FIXED_TOOLCHAIN_REQUIRED: use --toolchain with an independently checked profile.');
+const expectedTools = fixed ? JSON.parse(await readFile(values.toolchain, 'utf8')) : null;
+if (fixed) assertDependencies(await inspectDependencies(require, seal.lockfile), expectedTools.dependencies);
 const { chromium } = require('playwright');
 const getTools = () => toolchain({ require, chromium, ffmpeg: values.ffmpeg, ffprobe: values.ffprobe,
   lockfile: seal.lockfile, command: spawnText });
@@ -91,9 +94,7 @@ async function generate() {
   const inputName = values.project ? 'input-project.json' : 'input-preset.txt';
   if (fixed) assertInput(originalInput, values['input-sha256']);
   const input = values.project ? JSON.parse(originalInput) : null;
-  if (fixed && !values.toolchain) throw new Error('FIXED_TOOLCHAIN_REQUIRED: use --toolchain with an independently checked profile.');
   const tools = await getTools();
-  const expectedTools = fixed ? JSON.parse(await readFile(values.toolchain, 'utf8')) : null;
   if (fixed) assertToolchain(tools.info, expectedTools);
   const { ffmpeg, ffprobe } = tools.binaries;
   await mkdir(dirname(output), { recursive: true });
@@ -167,8 +168,8 @@ async function generate() {
         args.push('-pix_fmt', 'yuv420p', '-vf', 'scale=out_color_matrix=bt709:out_range=tv',
           '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'iec61966-2-1');
       }
-      const start = performance.now();
       await verifyFrameInputs(frames);
+      const start = performance.now();
       try {
         await spawnText(ffmpeg, [...args, ...encoding, file]);
         const encodeMs = Math.round(performance.now() - start);
