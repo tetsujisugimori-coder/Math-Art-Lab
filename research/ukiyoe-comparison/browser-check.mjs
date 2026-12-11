@@ -86,7 +86,7 @@ async function ui(page, name) {
   assert.equal(await page.locator('#keys li').count(), 1);
 
   await page.getByRole('button', { name: '評価を保存' }).click();
-  assert.match(await page.locator('#rating-status').textContent(), /読戻し/);
+  await page.waitForFunction(() => document.querySelector('#rating-status').textContent.includes('読戻し'));
   await page.reload();
   await page.locator('#ratings li').first().waitFor();
   assert.equal(await page.locator('#ratings li').count(), 1);
@@ -131,7 +131,7 @@ async function device(page) {
   }
   await selectFile('device-manifest', manifest);
   await page.waitForFunction(() => document.querySelector('#device-status').textContent.includes('外部目録と展示の固定版が一致'));
-  assert.ok((await page.locator('#device-history').textContent()).includes('照合できた試験票 0件'));
+  await page.waitForFunction(() => document.querySelector('#device-history').textContent.includes('照合できた試験票 0件'));
   await page.locator('#device-zip').setInputFiles({ name: 'wrong-size.zip', mimeType: 'application/zip', buffer: Buffer.alloc(8) });
   await page.waitForFunction(() => document.querySelector('#device-status').textContent.includes('バイト数が一致しません'));
   await page.locator('#device-zip').setInputFiles({ name: 'wrong-hash.zip', mimeType: 'application/zip', buffer: Buffer.alloc(zip.length) });
