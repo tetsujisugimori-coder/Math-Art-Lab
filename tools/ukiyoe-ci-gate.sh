@@ -17,7 +17,7 @@ printf 'job_id=%s\n' "$job_id"
 
 if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
   prior="$(gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/workflows/ukiyoe-motion.yml/runs?event=workflow_dispatch&head_sha=$EXPECTED_HEAD&per_page=100" \
-    --jq ".workflow_runs[] | select(.id < $GITHUB_RUN_ID and .display_title == \"Ukiyo-e validation $EXPECTED_HEAD $EXPECTED_TREE\" and (.conclusion == \"success\" or .conclusion == \"failure\" or .conclusion == \"timed_out\")) | .id")"
+    --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status == \"completed\" and .display_title == \"Ukiyo-e validation $EXPECTED_HEAD $EXPECTED_TREE\" and (.conclusion == \"success\" or .conclusion == \"failure\" or .conclusion == \"timed_out\")) | .id")"
   if [[ -n "$prior" ]]; then
     printf 'Duplicate completed dispatch, use failed jobs rerun of the existing run if approved. Prior run IDs: %s\n' "$prior" >&2
     exit 73

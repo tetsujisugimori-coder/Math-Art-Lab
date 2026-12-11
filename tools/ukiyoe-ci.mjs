@@ -1,10 +1,14 @@
 import { spawn } from 'node:child_process';
-import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { lstat, mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const stages = ['gate', 'dependencies', 'unit', 'types', 'build', 'contracts', 'browsers', 'development',
   'production', 'media-controls', 'media', 'package', 'package-smoke'];
+const checkpointNames = ['gate', 'software', 'browser', 'distribution'];
+const emittedStatuses = ['PASS', 'FAIL', 'UNKNOWN', 'INTERRUPTED', 'TIMEOUT', 'SKIP_BUDGET'];
 
 function metadata(env) {
   return {
@@ -12,6 +16,25 @@ function metadata(env) {
     jobKey: env.GITHUB_JOB ?? null, workflowHead: env.GITHUB_SHA ?? null,
     sourceHead: env.EXPECTED_HEAD ?? null, sourceTree: env.EXPECTED_TREE ?? null,
   };
+}
+
+async function identifyLog(path) {
+  const info = await lstat(path);
+  if (!info.isFile()) throw Error('Stage log is not a regular file');
+  const hash = createHash('sha256');
+  let size = 0;
+  for await (const bytes of createReadStream(path)) {
+    hash.update(bytes);
+    size += bytes.length;
+  }
+  if (info.size !== size) throw Error('Stage log changed during readback');
+  return { size, sha256: hash.digest('hex') };
+}
+
+async function identifyLogs(directory) {
+  const [stdout, stderr] = await Promise.all(['stdout.log', 'stderr.log']
+    .map(name => identifyLog(resolve(directory, name))));
+  return { stdout, stderr };
 }
 
 export async function runStage({ root, stage, command, args, deadlineMs, env = process.env }) {
@@ -83,31 +106,69 @@ export async function runStage({ root, stage, command, args, deadlineMs, env = p
     await Promise.all([stdout.close(), stderr?.close()]);
   }
   const result = { stage, ...metadata(env), command: [command, ...args], deadlineMs, effectiveDeadlineMs, startedAt,
-    endedAt: new Date().toISOString(), elapsedMs: Math.round(performance.now() - started), ...details };
+    endedAt: new Date().toISOString(), elapsedMs: Math.round(performance.now() - started), ...details,
+    logs: await identifyLogs(directory) };
   await writeFile(resolve(directory, 'status.json'), JSON.stringify(result, null, 2) + '\n', { flag: 'wx' });
   return result;
+}
+
+function validTiming(record) {
+  const from = Date.parse(record.startedAt), to = Date.parse(record.endedAt);
+  return Number.isFinite(from) && Number.isFinite(to) && to >= from &&
+    new Date(from).toISOString() === record.startedAt && new Date(to).toISOString() === record.endedAt &&
+    Number.isSafeInteger(record.elapsedMs) && record.elapsedMs >= 0 &&
+    Number.isSafeInteger(record.deadlineMs) && record.deadlineMs > 0 &&
+    Number.isSafeInteger(record.effectiveDeadlineMs) && record.effectiveDeadlineMs >= 0 &&
+    record.effectiveDeadlineMs <= record.deadlineMs;
+}
+
+async function auditStage(root, stage, source) {
+  const directory = resolve(root, stage);
+  let evidence;
+  try {
+    evidence = JSON.parse(await readFile(resolve(directory, 'status.json'), 'utf8'));
+  } catch (error) {
+    return error.code === 'ENOENT' ? { stage, status: 'UNRECOVERED' } :
+      { stage, status: 'INVALID_EVIDENCE', reason: 'status receipt unreadable' };
+  }
+  if (!evidence || evidence.stage !== stage || !Object.entries(source).every(([key, value]) => evidence[key] === value)) {
+    return { stage, status: 'INVALID_EVIDENCE', reason: 'stage or execution identity mismatch' };
+  }
+  if (!validTiming(evidence) || !emittedStatuses.includes(evidence.status) ||
+      !Array.isArray(evidence.command) || evidence.command.length === 0 ||
+      !evidence.command.every(part => typeof part === 'string')) {
+    return { stage, status: 'INVALID_EVIDENCE', reason: 'missing or malformed timing, command, or status' };
+  }
+  if (evidence.status === 'PASS' && (evidence.code !== 0 || evidence.signal !== null ||
+      evidence.terminationSignal !== null || evidence.effectiveDeadlineMs === 0)) {
+    return { stage, status: 'INVALID_EVIDENCE', reason: 'PASS disagrees with process outcome' };
+  }
+  let logs;
+  try {
+    logs = await identifyLogs(directory);
+  } catch {
+    return { stage, status: 'INVALID_EVIDENCE', reason: 'stdout or stderr unreadable' };
+  }
+  for (const [name, actual] of Object.entries(logs)) {
+    const declared = evidence.logs?.[name];
+    if (actual.size !== declared?.size || actual.sha256 !== declared?.sha256) {
+      return { stage, status: 'INVALID_EVIDENCE', reason: name + ' size or digest mismatch' };
+    }
+  }
+  return { stage, status: evidence.status };
 }
 
 export async function summarize({ root, expected = stages, env = process.env, checkpoints = {} }) {
   const source = metadata(env);
   const results = [];
   for (const stage of expected) {
-    let status = 'UNRECOVERED';
-    try {
-      const evidence = JSON.parse(await readFile(resolve(root, stage, 'status.json'), 'utf8'));
-      if (evidence.stage === stage && Object.entries(source).every(([key, value]) => evidence[key] === value)) {
-        status = evidence.status === 'PASS' && evidence.code !== 0 ? 'INVALID_EVIDENCE' : evidence.status;
-      } else {
-        status = 'INVALID_EVIDENCE';
-      }
-    } catch (error) {
-      if (error.code !== 'ENOENT') status = 'INVALID_EVIDENCE';
-    }
-    results.push({ stage, status });
+    results.push(await auditStage(root, stage, source));
   }
-  const pass = results.every(row => row.status === 'PASS') &&
-    Object.values(checkpoints).every(outcome => outcome === 'success');
-  const result = { ...source, results, checkpoints, verdict: pass ? 'PASS' : 'FAIL' };
+  const recordedCheckpoints = Object.fromEntries(checkpointNames.map(name => [name,
+    checkpoints && Object.hasOwn(checkpoints, name) ? checkpoints[name] : 'UNRECOVERED']));
+  const pass = results.length > 0 && results.every(row => row.status === 'PASS') &&
+    Object.values(recordedCheckpoints).every(outcome => outcome === 'success');
+  const result = { ...source, results, checkpoints: recordedCheckpoints, verdict: pass ? 'PASS' : 'FAIL' };
   await mkdir(root, { recursive: true });
   await writeFile(resolve(root, 'aggregate.json'), JSON.stringify(result, null, 2) + '\n', { flag: 'wx' });
   return result;
