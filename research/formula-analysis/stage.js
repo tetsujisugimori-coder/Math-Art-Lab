@@ -1,0 +1,150 @@
+import {evaluateFormula} from './engine.js';
+
+const namespace = 'http://www.w3.org/2000/svg';
+const colors = ['#577267', '#925d41', '#4e687c', '#6e743f', '#7f5e79'];
+const number = (n) => +n.toFixed(6);
+export function svg(tag, attributes = {}) {
+  const item = document.createElementNS(namespace, tag);
+  applyAttributes(item, attributes);
+  return item;
+}
+
+function applyAttributes(item, attributes) {
+  for (const [key, value] of Object.entries(attributes)) {
+    const text = String(value);
+    if (item.getAttribute(key) !== text) item.setAttribute(key, text);
+  }
+}
+
+export function pathData(points, closed) {
+  return points.length ? 'M' + points.map(([x, y]) => number(x) + ' ' + number(y)).join('L') + (closed ? 'Z' : '') : '';
+}
+
+function drawGrid(grid, [x, y, w, h]) {
+  const target = w / 9;
+  const base = 10 ** Math.floor(Math.log10(target));
+  const step = base * (target / base >= 5 ? 5 : target / base >= 2 ? 2 : 1);
+  const edge = w / 65;
+  const content = [];
+  for (const axis of [0, 1]) {
+    const [start, extent] = axis === 0 ? [x, w] : [y, h];
+    for (let line = Math.ceil(start / step) * step; line <= start + extent; line += step) {
+      const zero = Math.abs(line) < step / 100;
+      content.push(svg('path', {d: axis === 0 ? 'M' + line + ' ' + y + 'v' + h : 'M' + x + ' ' + line + 'h' + w,
+        stroke: zero ? '#6d796e' : '#dcded1', 'stroke-width': zero ? 1.2 : .65, 'vector-effect': 'non-scaling-stroke'}));
+      const text = svg('text', {x: axis === 0 ? line + edge * .2 : x + edge * .2,
+        y: axis === 0 ? y + h - edge * .45 : line - edge * .4,
+        'font-size': edge, fill: '#555f56'});
+      text.textContent = number(line);
+      content.push(text);
+    }
+  }
+  grid.replaceChildren(...content);
+}
+
+const distance = (p, a, b) => {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const length = dx * dx + dy * dy;
+  const u = length ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length)) : 0;
+  return (p[0] - a[0] - u * dx) ** 2 + (p[1] - a[1] - u * dy) ** 2;
+};
+
+export function createStage(stage, onSelect) {
+  const grid = svg('g', {'aria-hidden': 'true', 'pointer-events': 'none'});
+  const drawing = svg('g', {'aria-hidden': 'true'});
+  const overlays = svg('g', {'aria-hidden': 'true', 'pointer-events': 'none'});
+  stage.append(grid, drawing, overlays);
+  let nodes = new Map();
+  let cache = new Map();
+  let selectionKey = '';
+  let viewKey = '';
+  let visible = [];
+
+  function reset(work) {
+    nodes = new Map();
+    cache = new Map();
+    visible = [];
+    selectionKey = '';
+    const paths = [];
+    for (const formula of work.formulas) {
+      const elements = formula.elements.map((element) => svg('path', {'data-element': element.id, 'data-formula': formula.id,
+        'stroke-linejoin': 'round', 'stroke-linecap': 'round'}));
+      nodes.set(formula.id, elements);
+      paths.push(...elements);
+    }
+    drawing.replaceChildren(...paths);
+  }
+
+  function render(work, {t, edits, graph, raw, selection, pins, solo, overlay, count, unit, view, dim, forceAll = false}) {
+    const key = JSON.stringify([view, graph]);
+    if (key !== viewKey) {
+      stage.setAttribute('viewBox', view.join(' '));
+      stage.dataset.graph = graph;
+      if (graph) drawGrid(grid, view);
+      else grid.replaceChildren();
+      viewKey = key;
+    }
+    const parts = [...new Set(work.formulas.map((item) => item.partId))].slice(0, count);
+    const includedParts = new Set(parts);
+    const active = overlay ? new Set([selection, ...pins]) : new Set([selection]);
+    const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim]);
+    const appearanceChanged = appearance !== selectionKey;
+    selectionKey = appearance;
+    visible = [];
+    const highlighted = [];
+    work.formulas.forEach((formula, index) => {
+      const old = cache.get(formula.id);
+      const moment = formula.motion.length ? t : 0;
+      const updated = forceAll || !old || old.time !== moment || old.edit !== edits[formula.id];
+      const frame = updated ? evaluateFormula(formula, t, work, edits[formula.id]) : old.frame;
+      if (updated) cache.set(formula.id, {frame, time: moment, edit: edits[formula.id]});
+      const on = (unit === 'group' ? includedParts.has(formula.partId) : index < count)
+        && (frame.visible || (graph && active.has(formula.id) && !edits[formula.id]?.hidden))
+        && (!graph || formula.kind !== 'manual') && (!solo || active.has(formula.id));
+      const selected = dim && active.has(formula.id);
+      frame.elements.forEach((element, i) => {
+        const node = nodes.get(formula.id)[i];
+        if (updated || appearanceChanged) {
+          node.style.display = on ? '' : 'none';
+          if (on) {
+            const points = raw ? element.rawPoints : element.points;
+            const style = element.style;
+            applyAttributes(node, {
+              d: pathData(points, element.closed), fill: graph ? 'none' : style.fill,
+              stroke: graph ? colors[index % colors.length] : style.stroke,
+              'stroke-width': graph ? 1.55 : style.width, opacity: selection && dim && !selected ? .49 : style.opacity,
+            });
+          }
+        }
+        if (on) {
+          const points = raw ? element.rawPoints : element.points;
+          if (formula.kind !== 'manual') visible.push({formula, node, element, points});
+          if (selected) highlighted.push(svg('path', {d: node.getAttribute('d'), fill: 'none', stroke: '#9a3d26',
+            'stroke-width': 2.2, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round'}));
+        }
+      });
+    });
+    overlays.replaceChildren(...highlighted);
+  }
+
+  stage.addEventListener('click', (event) => {
+    const matrix = stage.getScreenCTM();
+    if (!matrix) return;
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const position = [p.x, p.y];
+    const radius = 8 / Math.max(.001, Math.hypot(matrix.a, matrix.b));
+    const hits = new Map();
+    for (const {formula, node, element, points} of visible) {
+      if (!points.length) continue;
+      const near = points.some((current, i) => {
+        if (i === 0 && !element.closed) return false;
+        return distance(position, points[i ? i - 1 : points.length - 1], current) <= (radius + Number(node.getAttribute('stroke-width')) / 2) ** 2;
+      });
+      const inside = node.getAttribute('fill') !== 'none' && (node.isPointInFill?.(p) ?? node === event.target);
+      if (inside || near) hits.set(formula.id, (hits.get(formula.id) ?? 0) + 1);
+    }
+    onSelect([...hits.keys()].reverse());
+  });
+  return {reset, render};
+}
