@@ -1,7 +1,12 @@
-import {compare, evaluateFormula, expressionLatex, geometryValues, kinds, labels, latex, validateEdit, validateSettings} from './engine.js';
-import {createStage} from './stage.js';
+import {compare, compareCoordinates, evaluateFormula, expressionLatex, geometryValues, kinds, labels, latex, validateEdit, validateSettings} from './engine.js';
+import {createStage, svg} from './stage.js';
 import {makeSynthetic, syntheticCounts} from './synthetic.js';
-import {works} from './works.js';
+import {works as animalWorks} from './works.js';
+import {ukiyoeWorks} from './ukiyoe-works.js';
+import {Journal, historyBytes} from './history.js';
+import {assemblyFrame, assemblySteps, dependencies} from './presentation.js';
+
+const works = [...animalWorks, ...ukiyoeWorks];
 
 const $ = (id) => document.getElementById(id);
 const frameSize = 1 / 30;
@@ -10,12 +15,21 @@ const lookup = new Map(works.map((work) => [work.id, work]));
 const workEdits = new Map();
 const panel = document.querySelector('.workspace');
 const mobile = document.querySelector('.mobile-panels');
+const fuji = lookup.get('fuji');
+const cloudFormulas = new Map((fuji?.formulas ?? []).filter((formula) => formula.partId.startsWith('cloud'))
+  .map((formula) => [formula.id, {...formula, motion: ['time', 'local'],
+    parameterExpressions: {...formula.parameterExpressions, cloudOffset: ['*', 24, ['sin', ['*', 2 * Math.PI, 'phase']]]},
+    localExpressions: [1, 0, 0, 1, 'cloudOffset', 0]}]));
+const cloudWork = fuji && {...fuji, formulas: fuji.formulas.map((formula) => cloudFormulas.get(formula.id) ?? formula)};
 const ui = {work: works[0], mode: 'analysis', graph: false, time: 0, previous: 0, selection: '', pins: new Set(),
-  group: '', page: 0, view: null, category: 'art', edits: {}, undo: [], history: [], trackClock: 0, playing: false,
+  group: '', page: 0, view: null, category: 'art', edits: {}, undo: [], redo: [], journal: new Journal(works[0]), replay: null, trackClock: 0, playing: false,
   lastFrame: 0, pendingFrame: null, compareRecords: new Map(), panel: 'stage'};
 let formulas = new Map();
 let parts = new Map();
 let statusTimer;
+let buildTimer;
+let buildSteps = [];
+let applyingCoefficient = false;
 
 function element(tag, text = '', attributes = {}) {
   const node = document.createElement(tag);
@@ -37,15 +51,17 @@ function notify(text) {
 const compact = (n) => String(+n.toFixed(5));
 const second = (n) => n.toFixed(3) + ' s';
 const clampTime = (n) => Number.isFinite(n) ? Math.max(0, Math.min(n, ui.work.duration)) : 0;
-const timeOfWork = (t = ui.time) => ui.category === 'camera' ? 0 : t;
+const timeOfWork = (t = ui.time) => ['camera', 'light'].includes(ui.category) ? 0 : t;
 const emptyEdit = Object.freeze({});
 const getEdit = (id) => ui.edits[id] ?? emptyEdit;
-const currentMeta = (id) => evaluateFormula(formulas.get(id), timeOfWork(), ui.work, getEdit(id), false);
+const inCondition = (formula, condition = ui.category) => condition === 'cloud' && formula ? cloudFormulas.get(formula.id) ?? formula : formula;
+const currentMeta = (id) => evaluateFormula(inCondition(formulas.get(id)), timeOfWork(), ui.work, getEdit(id), false);
 const hidden = (id) => Boolean(getEdit(id).hidden);
 const visible = (formula) => formula.visibleExpression !== undefined || formula.frame
   ? currentMeta(formula.id).visible : !hidden(formula.id);
 const workDimensions = () => ui.work.viewBox;
 const selected = () => formulas.get(ui.selection);
+const lightLevel = (time) => 1 + .19 * Math.sin(2 * Math.PI * time / ui.work.duration);
 
 function formatExpression(expression, variable = 'u') {
   if (typeof expression === 'number') return compact(expression);
@@ -65,6 +81,7 @@ function mathText(geometry) {
   if (geometry.kind === 'ellipse') return 'P(u) = C + Rθ (rₓ cos u, rᵧ sin u)';
   if (geometry.kind === 'explicit') return 'y = ' + formatExpression(geometry.y, 'x');
   if (geometry.kind === 'parametric') return 'x(u) = ' + formatExpression(geometry.x) + '\ny(u) = ' + formatExpression(geometry.y);
+  if (geometry.kind === 'area') return formatExpression(geometry.top, 'x') + ' ≤ y ≤ ' + formatExpression(geometry.bottom, 'x');
   return '手動座標';
 }
 
@@ -109,8 +126,8 @@ function scopeForFilter() {
   const order = $('sort').value;
   const list = ui.work.formulas.filter((formula) => (!ui.group || formula.partId === ui.group)
     && (!term || [formula.id, formula.name, formula.part, kinds[formula.kind]].some((item) => item.toLocaleLowerCase('ja-JP').includes(term)))
-    && (filter !== 'motion' || formula.motion.length > 0)
-    && (filter !== 'fixed' || formula.motion.length === 0)
+    && (filter !== 'motion' || inCondition(formula).motion.length > 0)
+    && (filter !== 'fixed' || inCondition(formula).motion.length === 0)
     && (filter !== 'manual' || formula.kind === 'manual')
     && (filter !== 'hidden' || !visible(formula))
     && (filter !== 'changed' || ui.compareRecords.has(formula.id)));
@@ -275,7 +292,8 @@ function renderInspector() {
     paramEditor.append(element('p', 'この形式は用意された係数と定義域を編集できます。', {class: 'hint'}));
   }
   const editActions = element('div', '', {class: 'edit-actions'});
-  editActions.append(action('選択式を原版へ', 'reset'), action('一つ戻す', 'undo', ui.undo.length ? {} : {disabled: ''}));
+  editActions.append(action('選択式を原版へ', 'reset'), action('一つ戻す', 'undo', ui.undo.length ? {} : {disabled: ''}),
+    action('やり直す', 'redo', ui.redo.length ? {} : {disabled: ''}));
   paramEditor.append(editActions);
   const sources = element('p', formula.provenance + ' ', {class: 'source'});
   if (formula.source) sources.append(element('a', '固定ソース', {href: formula.source, target: '_blank', rel: 'noopener noreferrer'}));
@@ -287,7 +305,9 @@ function renderInspector() {
   settings.append(element('summary', '編集履歴・設定JSON'), element('div', ui.undo.slice(-8).reverse().map((entry) => entry.label).join(' ／ ') || '編集履歴はありません。', {class: 'hint'}));
   const stateControls = element('div', '', {class: 'edit-actions'});
   stateControls.append(action('設定を保存', 'save-settings'), action('設定を読込', 'open-settings'),
-    element('input', '', {type: 'file', id: 'settings-file', accept: '.json,application/json', hidden: ''}));
+    action('履歴を保存', 'save-history'), action('履歴を読込', 'open-history'),
+    element('input', '', {type: 'file', id: 'settings-file', accept: '.json,application/json', hidden: ''}),
+    element('input', '', {type: 'file', id: 'history-file', accept: '.json,application/json', hidden: ''}));
   settings.append(stateControls);
   const keepEditor = holder.querySelector('[data-editor]')?.open;
   const keepSettings = holder.querySelector('[data-settings]')?.open;
@@ -301,7 +321,7 @@ function renderInspector() {
 }
 
 function updateInspector() {
-  const formula = selected();
+  const formula = selected() && inCondition(selected());
   if (!formula || !$('live-inspector')) return;
   const frame = currentMeta(formula.id);
   const comparison = ui.compareRecords.get(formula.id) ?? [];
@@ -315,41 +335,134 @@ function updateInspector() {
   if (coefficients.length) $('live-inspector').append(line('入力　' + coefficients.join(' / ')));
   if (values.length) $('live-inspector').append(line('実効　' + values.join(' / ')));
   if (formula.parentExpressions) $('live-inspector').append(line('親行列　[' + frame.parent.map(compact).join(', ') + ']'));
+  const graph = dependencies(formula);
+  if (comparison.length && graph.length) {
+    const details = element('details');
+    details.append(element('summary', '計算上の依存関係'), element('p',
+      graph.map(([source, target]) => source + ' → ' + target).join(' ／ '), {class: 'hint'}));
+    $('live-inspector').append(details);
+  }
+  renderWindow();
 }
 
-function camera(t) {
+function camera(t, condition = ui.category) {
   const phase = t / ui.work.duration;
-  return ui.category === 'camera' ? [Math.sin(phase * Math.PI * 2) * 64, 0] : [0, 0];
+  return condition === 'camera' ? [Math.sin(phase * Math.PI * 2) * 64, 0] : [0, 0];
+}
+
+const secondary = createStage($('comparison-stage'), () => {});
+let secondaryWork = '';
+
+function renderSecondary(edition) {
+  const comparing = ui.mode === 'compare';
+  const assembling = ui.mode === 'build' && $('build-dual').checked;
+  $('comparison-panel').hidden = !(comparing || assembling);
+  panel.dataset.secondary = comparing || assembling ? 'true' : 'false';
+  if (!comparing && !assembling) return;
+  $('comparison-picker').hidden = !comparing;
+  const other = comparing ? lookup.get($('comparison-work').value) ?? works[1] : edition;
+  if (secondaryWork !== other.id) { secondary.reset(other); secondaryWork = other.id; }
+  const pos = Math.max(0, Number($('build-position').value) - 1);
+  $('comparison-title').textContent = comparing ? '作品比較' : '一手前の作品';
+  $('comparison-label').textContent = comparing ? other.title + ' ／ ' + second(Math.min(ui.time, other.duration))
+    : '組立位置 ' + pos + ' ／ 現在位置 ' + Math.max(0, Number($('build-position').value));
+  secondary.render(other, {t: Math.min(ui.time, other.duration), edits: assembling ? ui.edits : {}, graph: ui.graph, raw: false,
+    selection: '', pins: new Set(), solo: false, overlay: false, count: Infinity, unit: 'formula', view: other.viewBox,
+    dim: false, cull: true, assembly: assembling ? assemblyFrame(buildSteps, pos, false) : null});
 }
 
 function renderStage() {
   const raw = $('assembly-space').value === 'raw';
   const pan = camera(ui.time);
-  const view = ui.view ?? (raw ? [-180, -140, 940, 610] : workDimensions());
-  stage.render(ui.work, {t: timeOfWork(), edits: ui.edits, graph: ui.graph || raw, raw, selection: ui.selection,
+  const view = ui.view ?? (raw ? ui.work.rawViewBox ?? [-180, -140, 940, 610] : workDimensions());
+  const edition = ui.category === 'cloud' && ui.work.id === 'fuji' ? cloudWork : ui.work;
+  const pos = Number($('build-position').value);
+  stage.render(edition, {t: timeOfWork(), edits: ui.edits, graph: ui.graph || raw, raw, selection: ui.selection,
     pins: ui.pins, solo: ui.mode !== 'view' && $('solo').checked, overlay: ui.mode !== 'view' && $('overlay').checked,
-    count: ui.mode === 'view' ? Infinity : Number($('assembly-count').value), unit: $('assembly-unit').value,
-    view: [view[0] + pan[0], view[1] + pan[1], view[2], view[3]], dim: ui.mode !== 'view'});
+    count: ['view', 'compare', 'build'].includes(ui.mode) ? Infinity : Number($('assembly-count').value), unit: $('assembly-unit').value,
+    view: [view[0] + pan[0], view[1] + pan[1], view[2], view[3]], dim: !['view', 'build'].includes(ui.mode), cull: true,
+    assembly: ui.mode === 'build' ? assemblyFrame(buildSteps, pos) : null});
+  $('stage').style.filter = ui.category === 'light' ? 'brightness(' + lightLevel(ui.time) + ') saturate(1.12)' : '';
   const formula = selected();
   $('selection-label').hidden = !formula || ui.mode === 'view';
   if (formula) $('selection-label').textContent = '選択中　' + formula.part + ' ／ ' + formula.name + ' · ' + formula.id;
+  renderSecondary(edition);
+  renderWindow();
 }
 
-function compareFrames(a, b, before = ui.edits, after = ui.edits) {
-  const at = timeOfWork(a);
-  const bt = timeOfWork(b);
+function compareFrames(a, b, before = ui.edits, after = ui.edits, condition = ui.category, includeCoordinates = true) {
+  const at = condition === 'camera' || condition === 'light' ? 0 : a;
+  const bt = condition === 'camera' || condition === 'light' ? 0 : b;
   const changes = new Map();
-  for (const formula of ui.work.formulas) {
+  for (const original of ui.work.formulas) {
+    const formula = inCondition(original, condition);
     const prior = before[formula.id];
     const next = after[formula.id];
     if (prior === next && (!formula.motion.length || at === bt)) continue;
     const result = compare(evaluateFormula(formula, at, ui.work, prior, false), evaluateFormula(formula, bt, ui.work, next, false));
+    if (includeCoordinates && result.some(({key}) => ['expression', 'coefficients', 'domain', 'effective', 'local', 'parent'].includes(key))) {
+      const difference = compareCoordinates(evaluateFormula(formula, at, ui.work, prior), evaluateFormula(formula, bt, ui.work, next));
+      if (difference) result.push(difference);
+    }
     if (result.length) changes.set(formula.id, result);
   }
   return changes;
 }
 
+function renderWindow() {
+  const window = $('formula-window');
+  const mode = $('window-mode').value;
+  if (mode === 'off') { window.hidden = true; return; }
+  const building = ui.mode === 'build' && buildSteps[Number($('build-position').value) - 1];
+  const formula = inCondition(selected() ?? (building ? formulas.get(building.formula) : undefined) ??
+    formulas.get(ui.compareRecords.keys().next().value) ?? ui.work.formulas.find((item) => item.motion.length));
+  window.hidden = mode === 'off' || !formula;
+  if (window.hidden) return;
+  const frame = currentMeta(formula.id);
+  const flags = ui.compareRecords.get(formula.id) ?? [];
+  window.dataset.window = mode;
+  window.dataset.corner = $('window-corner').value;
+  window.style.setProperty('--window-width', $('window-width').value + 'px');
+  window.style.setProperty('--window-size', $('window-size').value + 'px');
+  window.style.setProperty('--window-opacity', $('window-opacity').value);
+  const body = $('window-body');
+  const lines = [element('strong', formula.name), element('p', second(ui.time) + ' · ' + formula.part)];
+  if ($('window-content').value === 'formula') lines.push(element('p', mathText(frame.elements[0].geometry)));
+  else lines.push(element('p', flags.length ? flags.map(({key}) => labels[key]).join(' ／ ') : '比較で変化なし'));
+  if (mode === 'timeline') {
+    for (const record of ui.journal.entries.slice(0, 3)) lines.push(element('p', second(record.a) + ' → ' + second(record.b) + '　' + record.summary.join('、')));
+  }
+  if ($('window-density').value === 'full') {
+    for (const [name, value] of Object.entries(frame.effective)) {
+      const difference = flags.find(({key}) => key === 'effective');
+      const before = difference?.before[name];
+      lines.push(element('p', name + ' = ' + compact(value) + (before === undefined ? '' : '　Δ ' + compact(difference.after[name] - before))));
+    }
+    const cause = dependencies(formula).slice(0, 4).map(([a, b]) => a + ' → ' + b).join(' ／ ');
+    if (cause) lines.push(element('p', cause));
+    lines.push(element('small', formula.provenance));
+  }
+  body.replaceChildren(...lines);
+  if (mode === 'lens' || mode === 'follow') {
+    const paths = [...$('stage').querySelectorAll('[data-formula="' + CSS.escape(formula.id) + '"]')].filter((path) => path.style.display !== 'none');
+    if (!paths.length) return;
+    const bounds = paths[0].getBBox();
+    if (mode === 'lens') {
+      const lens = $('window-lens');
+      lens.setAttribute('viewBox', [bounds.x - 8, bounds.y - 8, bounds.width + 16, bounds.height + 16].join(' '));
+      lens.replaceChildren(...paths.map((path) => svg('path', {d: path.getAttribute('d'), stroke: '#9f412b', fill: 'none', 'stroke-width': 2})));
+    } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const [left, top, width, height] = $('stage').getAttribute('viewBox').split(' ').map(Number);
+      const x = 100 * (bounds.x + bounds.width - left) / width;
+      const y = 100 * (bounds.y + bounds.height - top) / height;
+      window.style.setProperty('--window-x', Math.max(2, Math.min(52, x)) + '%');
+      window.style.setProperty('--window-y', Math.max(2, Math.min(70, y)) + '%');
+    }
+  }
+}
+
 function differences() {
+  if (ui.replay) return [ui.replay.a, ui.replay.b, ui.replay.before, ui.replay.after, ui.replay.condition];
   switch ($('compare-mode').value) {
     case 'ab': return [clampTime($('time-a').valueAsNumber), clampTime($('time-b').valueAsNumber), ui.edits, ui.edits];
     case 'previous': return [ui.previous, ui.time, ui.edits, ui.edits];
@@ -381,15 +494,29 @@ function numericDelta(before, after) {
 }
 
 function refreshComparison(force = false) {
-  const [a, b, before, after] = differences();
-  ui.compareRecords = compareFrames(a, b, before, after);
-  const camA = camera(a);
-  const camB = camera(b);
+  const [a, b, before, after, condition = ui.category] = differences();
+  try {
+    ui.compareRecords = compareFrames(a, b, before, after, condition);
+  } catch (error) {
+    ui.compareRecords = new Map();
+    $('diff-summary').textContent = '比較を停止しました。' + error.message;
+    $('diff-list').replaceChildren();
+    updateInspector();
+    return;
+  }
+  const camA = camera(a, condition);
+  const camB = camera(b, condition);
   const camChanged = Math.abs(camA[0] - camB[0]) > 1e-8;
+  const affected = [...ui.compareRecords.values()].filter((items) => items.some(({key}) => key === 'coordinates')).length;
+  const inputs = [...ui.compareRecords.values()].filter((items) => items.some(({key}) => ['expression', 'coefficients', 'domain'].includes(key))).length;
   $('diff-summary').textContent = second(a) + ' → ' + second(b) + '　変化 ' + ui.compareRecords.size
     + ' 件 / 変化なし ' + (formulas.size - ui.compareRecords.size) + ' 件'
-    + (camChanged ? '　カメラ Δx = ' + compact(camB[0] - camA[0]) : '');
+    + '　式・入力・定義域 ' + inputs + ' 件 / 描画座標に波及 ' + affected + ' 件'
+    + (camChanged ? '　カメラ Δx = ' + compact(camB[0] - camA[0]) : '')
+    + (condition === 'light' && Math.abs(lightLevel(a) - lightLevel(b)) > 1e-8 ? '　照明演出 Δ = ' + compact(lightLevel(b) - lightLevel(a)) : '')
+    + (ui.replay ? '　履歴 ' + ui.journal.model + ' ／ ' + ui.replay.generationA + ' → ' + ui.replay.generationB : '');
   updateInspector();
+  if (!selected()) renderWindow();
   if (ui.mode !== 'view') updateTreeCounts();
   if ($('filter').value === 'changed' && (force || !ui.playing)) renderList();
   if (ui.mode !== 'motion') return;
@@ -426,20 +553,23 @@ function refreshComparison(force = false) {
 
 function addHistory(previous, now) {
   if (previous === now) return;
-  const changed = compareFrames(previous, now);
+  const changed = compareFrames(previous, now, ui.edits, ui.edits, ui.category, false);
   const movedCamera = Math.abs(camera(previous)[0] - camera(now)[0]) > 1e-8;
-  if (!changed.size && !movedCamera) return;
+  const relit = ui.category === 'light' && Math.abs(lightLevel(previous) - lightLevel(now)) > 1e-8;
+  if (!changed.size && !movedCamera && !relit) return;
   const summary = [...new Set([...changed.values()].flatMap((items) => items.map((item) => labels[item.key])))];
   if (movedCamera) summary.push(labels.camera);
-  ui.history.unshift({previous, now, count: changed.size, summary});
-  ui.history.length = Math.min(48, ui.history.length);
+  if (relit) summary.push(labels.style);
+  ui.journal.append({kind: 'motion', before: ui.edits, after: ui.edits, a: previous, b: now, condition: ui.category,
+    name: '動作', count: changed.size, summary});
   if (ui.mode === 'motion') renderHistory();
 }
 
 function renderHistory() {
-  $('history').replaceChildren(...(ui.history.length ? ui.history.map(({previous, now, count, summary}) => {
-    const item = element('li', second(previous) + ' → ' + second(now) + '　' + count + ' 件　' + summary.join('、') + ' ');
-    item.append(action('A/Bに設定', 'history-compare', {'data-a': previous, 'data-b': now}));
+  $('history').replaceChildren(...(ui.journal.entries.length ? ui.journal.entries.map(({id, a, b, name, count, summary, generationB}) => {
+    const item = element('li', name + '　' + second(a) + ' → ' + second(b) + '　' + generationB + ' · ' + count + ' 件　' + summary.join('、') + ' ');
+    item.append(action('当時の状態で比較', 'history-compare', {'data-id': id}));
+    item.append(action('Bを作業状態へ', 'history-restore', {'data-id': id}));
     return item;
   }) : [element('li', '再生・シークした変化がここに表示されます。')]));
 }
@@ -447,9 +577,9 @@ function renderHistory() {
 function renderTracks() {
   if (ui.mode !== 'motion') return;
   $('track-keyframes').textContent = '作品の節目　' + (ui.work.keyframes ?? []).map(({time, label}) => second(time) + ' ' + label).join(' ／ ');
-  const entries = [...parts].map(([id, list]) => [id, list.filter((formula) => formula.motion.length)]).filter(([, list]) => list.length);
+  const entries = [...parts].map(([id, list]) => [id, list.map((formula) => inCondition(formula)).filter((formula) => formula.motion.length)]).filter(([, list]) => list.length);
   const tracks = entries.slice(0, 16).map(([id, list]) => ({title: list[0].part, formulas: list, id, action: 'track-part'}));
-  if (selected()) tracks.unshift({title: selected().name, formulas: [selected()], id: ui.selection, action: 'select'});
+  if (selected()) tracks.unshift({title: selected().name, formulas: [inCondition(selected())], id: ui.selection, action: 'select'});
   if (ui.category === 'camera') tracks.unshift({title: 'カメラ', formulas: [], id: '', action: '', camera: true});
   $('tracks').replaceChildren(...tracks.map(({title, formulas, id, action: name, camera: isCamera}) => {
     const row = element('div', '', {class: 'track'});
@@ -478,28 +608,44 @@ function renderTracks() {
 }
 
 function setTime(t, record = false) {
-  ui.previous = ui.time;
+  const previous = ui.time;
+  ui.previous = previous;
   ui.time = clampTime(t);
+  try {
+    renderStage();
+  } catch (error) {
+    ui.time = previous;
+    $('time').value = previous;
+    pause(false);
+    notify('安全停止。直前の時刻と編集状態を保持しました。' + error.message);
+    return false;
+  }
   $('time').value = ui.time;
   $('clock').textContent = second(ui.time) + ' / ' + second(ui.work.duration);
   for (const marker of document.querySelectorAll('.playhead')) marker.style.left = ui.time * 100 / ui.work.duration + '%';
   if (record) addHistory(ui.previous, ui.time);
-  renderStage();
-  refreshComparison();
+  if (!ui.playing || ui.work.formulas.length < 1000 || Math.abs(ui.time - (ui.lastAnalysisTime ?? -1)) >= .14) {
+    refreshComparison();
+    ui.lastAnalysisTime = ui.time;
+  }
+  return true;
 }
 
 function playFrame(ms) {
   if (!ui.playing) return;
   if (!ui.lastFrame) {
     ui.lastFrame = ms;
+    ui.sampleIndex = 0;
     ui.trackClock = ui.time;
   }
-  const elapsed = (ms - ui.lastFrame) / 1000 * Number($('speed').value);
-  if (elapsed < frameSize) {
+  // A fixed-rate clock with 1 ms margin for common display-clock quantization.
+  const index = Math.floor(((ms - ui.lastFrame + 1) / 1000) / frameSize);
+  if (index === ui.sampleIndex) {
     ui.pendingFrame = requestAnimationFrame(playFrame);
     return;
   }
-  ui.lastFrame = ms;
+  const elapsed = (index - ui.sampleIndex) * frameSize * Number($('speed').value);
+  ui.sampleIndex = index;
   const end = ui.work.duration;
   const next = ui.time + elapsed;
   if (next >= end) {
@@ -507,7 +653,7 @@ function playFrame(ms) {
     if (!ui.work.loop) { setTime(end); pause(); return; }
     ui.trackClock = 0;
   }
-  setTime(next >= end ? next % end : next);
+  if (!setTime(next >= end ? next % end : next)) return;
   if (ui.time - ui.trackClock >= .15) {
     addHistory(ui.trackClock, ui.time);
     ui.trackClock = ui.time;
@@ -515,8 +661,8 @@ function playFrame(ms) {
   ui.pendingFrame = requestAnimationFrame(playFrame);
 }
 
-function pause() {
-  if (ui.playing) addHistory(ui.trackClock, ui.time);
+function pause(record = true) {
+  if (ui.playing && record) addHistory(ui.trackClock, ui.time);
   ui.playing = false;
   if (ui.pendingFrame !== null) cancelAnimationFrame(ui.pendingFrame);
   ui.pendingFrame = null;
@@ -535,16 +681,53 @@ function start() {
 }
 
 function setMode(mode) {
+  stopBuild();
   ui.mode = mode;
   panel.dataset.mode = mode;
-  mobile.hidden = mode === 'view';
+  const stageOnly = ['view', 'build', 'compare', 'guide'].includes(mode);
+  mobile.hidden = stageOnly;
+  if (stageOnly) setPanel('stage');
   if (mode === 'view') { ui.graph = false; $('assembly-space').value = 'scene'; ui.view = null; setPanel('stage'); }
+  if (mode === 'graph') ui.graph = true;
+  if (mode === 'build') { pause(); ui.graph = false; $('assembly-space').value = 'scene'; ui.view = null; updateBuild(); }
+  $('build-panel').hidden = mode !== 'build';
+  $('guide-panel').hidden = mode !== 'guide';
   for (const button of $('modes').querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.mode === mode);
   renderModeButtons();
   renderStage();
   refreshComparison(true);
   renderTracks();
   renderHistory();
+}
+
+function stopBuild() {
+  clearTimeout(buildTimer);
+  buildTimer = undefined;
+  $('build-play').disabled = false;
+}
+
+function updateBuild(reset = false) {
+  buildSteps = assemblySteps(ui.work, $('build-unit').value, $('build-order').value);
+  const input = $('build-position');
+  input.max = buildSteps.length;
+  if (reset) input.value = 0;
+  renderBuild();
+}
+
+function renderBuild() {
+  const position = Number($('build-position').value);
+  const step = buildSteps[position - 1];
+  $('build-counter').value = position + ' / ' + buildSteps.length;
+  $('build-note').textContent = (step ? '追加　' + (kinds[step.name] ?? step.name) : '描画前') + '　／　' +
+    ($('build-order').value === 'learn' ? '学習用の追加順。重なりは実描画順を維持します。' : '実際の描画順。単位の最初の要素で順序を決めます。');
+  if (ui.mode === 'build') renderStage();
+}
+
+function runBuild() {
+  if (Number($('build-position').value) >= buildSteps.length) { stopBuild(); return; }
+  $('build-position').stepUp();
+  renderBuild();
+  buildTimer = setTimeout(runBuild, 570 / Number($('build-speed').value));
 }
 
 function renderModeButtons() {
@@ -563,8 +746,9 @@ function updateAssembly(reset = false) {
 
 function changeWork(id) {
   pause();
+  stopBuild();
   if (!lookup.has(id)) lookup.set(id, makeSynthetic(Number(id.replace('synthetic-', ''))));
-  workEdits.set(ui.work.id, {edits: ui.edits, undo: ui.undo});
+  workEdits.set(ui.work.id, {edits: ui.edits, undo: ui.undo, redo: ui.redo, journal: ui.journal});
   ui.work = lookup.get(id);
   ui.selection = '';
   ui.pins.clear();
@@ -575,7 +759,9 @@ function changeWork(id) {
   ui.view = null;
   ui.edits = workEdits.get(id)?.edits ?? {};
   ui.undo = workEdits.get(id)?.undo ?? [];
-  ui.history = [];
+  ui.redo = workEdits.get(id)?.redo ?? [];
+  ui.journal = workEdits.get(id)?.journal ?? new Journal(ui.work);
+  ui.replay = null;
   ui.compareRecords = new Map();
   formulas = new Map(ui.work.formulas.map((formula) => [formula.id, formula]));
   parts = new Map();
@@ -595,6 +781,7 @@ function changeWork(id) {
   $('filter').value = 'all';
   $('compare-mode').value = 'initial';
   $('motion-case').value = ui.category = 'art';
+  $('motion-case').querySelector('[value="cloud"]').disabled = ui.work.id !== 'fuji';
   $('time').max = $('time-a').max = $('time-b').max = ui.work.duration;
   $('time-a').value = 0;
   $('time-b').value = ui.work.duration / 2;
@@ -604,27 +791,43 @@ function changeWork(id) {
   $('assembly-space').value = 'scene';
   stage.reset(ui.work);
   updateAssembly(true);
+  updateBuild(true);
   setTime(0);
   renderTree();
   renderList();
   renderInspector();
   renderTracks();
   renderHistory();
+  renderWindow();
 }
 
-function replaceEdits(edits, label, undo = true) {
-  if (undo) {
-    ui.undo.push({before: ui.edits, label});
-    if (ui.undo.length > 30) ui.undo.shift();
+function replaceEdits(edits, label, undo = true, record = true) {
+  if (new TextEncoder().encode(JSON.stringify(edits)).length > 300_000) throw new RangeError('編集状態は300 kBまで保存できます。');
+  const before = ui.edits;
+  const focus = document.activeElement?.id;
+  pause();
+  for (const [id, edit] of Object.entries(edits)) {
+    if (before[id] !== edit) evaluateFormula(formulas.get(id), timeOfWork(), ui.work, edit);
   }
   ui.edits = edits;
-  const focus = document.activeElement?.id;
-  renderStage();
+  try { renderStage(); } catch (error) { ui.edits = before; throw error; }
+  if (undo) {
+    ui.undo.push({before, after: edits, label});
+    ui.redo.length = 0;
+    if (ui.undo.length > 30) ui.undo.shift();
+  }
+  ui.replay = null;
+  if (record) {
+    const changes = compareFrames(ui.time, ui.time, before, edits, ui.category, false);
+    ui.journal.append({kind: 'edit', before, after: edits, a: ui.time, b: ui.time, condition: ui.category, name: label,
+      count: changes.size, summary: [...new Set([...changes.values()].flatMap((items) => items.map(({key}) => labels[key])))]});
+  }
   refreshComparison(true);
   renderInspector();
   renderList();
   renderTree();
   renderTracks();
+  renderHistory();
   if (focus && $('inspector').contains($(focus))) $(focus)?.focus({preventScroll: true});
 }
 
@@ -637,8 +840,10 @@ function editOne(id, patch, label) {
 function setCoefficient(key, number) {
   const formula = selected();
   const matching = $('edit-part').checked ? parts.get(formula.partId).filter((item) => Object.hasOwn(item.params, key)) : [formula];
+  const affected = matching.filter((item) => (getEdit(item.id).params?.[key] ?? item.params[key]) !== number);
+  if (!affected.length) return;
   const changes = {...ui.edits};
-  for (const item of matching) {
+  for (const item of affected) {
     changes[item.id] = validateEdit(item, {...getEdit(item.id), params: {...getEdit(item.id).params, [key]: number}}, ui.work);
   }
   replaceEdits(changes, formula.part + '・' + key + ' = ' + number);
@@ -681,17 +886,41 @@ function applyAction(button) {
       break;
     }
     case 'undo': {
-      const last = ui.undo.pop();
-      if (last) replaceEdits(last.before, '取り消し', false);
+      const last = ui.undo.at(-1);
+      if (last) {
+        replaceEdits(last.before, '取り消し', false);
+        ui.undo.pop(); ui.redo.push(last); renderInspector();
+      }
+      break;
+    }
+    case 'redo': {
+      const last = ui.redo.at(-1);
+      if (last) {
+        replaceEdits(last.after, 'やり直し', false);
+        ui.redo.pop(); ui.undo.push(last); renderInspector();
+      }
       break;
     }
     case 'save-settings':
       download(ui.work.id + '-formula-settings.json', JSON.stringify({schemaVersion: 1, artworkId: ui.work.id, edits: ui.edits}, null, 2));
       break;
     case 'open-settings': $('settings-file').click(); break;
-    case 'history-compare':
-      $('compare-mode').value = 'ab'; $('time-a').value = button.dataset.a; $('time-b').value = button.dataset.b;
-      refreshComparison(true); break;
+    case 'save-history': download(ui.work.id + '-formula-history-v2.json', JSON.stringify(ui.journal.data())); break;
+    case 'open-history': $('history-file').click(); break;
+    case 'history-compare': {
+      ui.replay = ui.journal.resolve(id);
+      $('compare-mode').value = 'ab'; $('time-a').value = ui.replay.a; $('time-b').value = ui.replay.b;
+      refreshComparison(true);
+      break;
+    }
+    case 'history-restore': {
+      const entry = ui.journal.resolve(id);
+      replaceEdits(structuredClone(entry.after), '履歴Bを復元');
+      $('motion-case').value = ui.category = entry.condition;
+      setTime(entry.b, false);
+      renderTracks();
+      break;
+    }
   }
 }
 
@@ -713,10 +942,13 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('change', async (event) => {
   const input = event.target;
-  if (input.matches('[data-param]')) {
+  if (input.matches('[data-param]') && input.isConnected && !applyingCoefficient) {
+    applyingCoefficient = true;
     try { setCoefficient(input.dataset.param, input.valueAsNumber); } catch (error) {
       notify(error.message);
       input.value = currentMeta(ui.selection).params[input.dataset.param];
+    } finally {
+      applyingCoefficient = false;
     }
   }
   if (input.id === 'settings-file' && input.files[0]) {
@@ -731,10 +963,29 @@ document.addEventListener('change', async (event) => {
       notify('設定を読み込みました。');
     } catch (error) { notify(error.message); }
   }
+  if (input.id === 'history-file' && input.files[0]) {
+    const file = input.files[0];
+    const work = ui.work;
+    input.value = '';
+    try {
+      if (file.size > historyBytes) throw new RangeError('履歴の容量を確認してください。');
+      const history = Journal.open(JSON.parse(await file.text()), work);
+      if (ui.work !== work) return;
+      replaceEdits(structuredClone(history.generations.get(history.editCursor)), '履歴JSONを読込', false, false);
+      ui.journal = history;
+      ui.undo = [];
+      ui.redo = [];
+      renderInspector(); renderHistory();
+      notify('履歴のモデル世代と状態を読み込みました。');
+    } catch (error) { notify(error.message); }
+  }
 });
 
 const picker = $('artwork');
 picker.append(...works.map((work) => element('option', work.title, {value: work.id})));
+$('comparison-work').append(...works.map((work) => element('option', work.title, {value: work.id})));
+$('comparison-work').value = 'fuji';
+$('comparison-work').addEventListener('change', renderStage);
 const controls = element('optgroup', '', {label: '合成対照・性能研究'});
 controls.append(...syntheticCounts.map((count) => element('option', count.toLocaleString('ja-JP') + ' 数式', {value: 'synthetic-' + count})));
 picker.append(controls);
@@ -771,6 +1022,20 @@ $('assembly-space').addEventListener('change', () => { ui.view = null; renderSta
 $('assembly-count').addEventListener('input', () => { updateAssembly(); renderStage(); });
 $('assembly-next').addEventListener('click', () => { $('assembly-count').stepUp(); updateAssembly(); renderStage(); });
 $('show-all').addEventListener('click', () => { updateAssembly(true); renderStage(); });
+for (const id of ['build-unit', 'build-order']) $(id).addEventListener('change', () => { stopBuild(); updateBuild(true); });
+$('build-position').addEventListener('input', () => { stopBuild(); renderBuild(); });
+$('build-next').addEventListener('click', () => { stopBuild(); $('build-position').stepUp(); renderBuild(); });
+$('build-back').addEventListener('click', () => { stopBuild(); $('build-position').stepDown(); renderBuild(); });
+$('build-dual').addEventListener('change', renderBuild);
+$('build-play').addEventListener('click', () => {
+  if (Number($('build-position').value) >= buildSteps.length) $('build-position').value = 0;
+  $('build-play').disabled = true;
+  runBuild();
+});
+$('build-stop').addEventListener('click', stopBuild);
+for (const id of ['window-mode', 'window-corner', 'window-content', 'window-density', 'window-width', 'window-size', 'window-opacity']) {
+  $(id).addEventListener('input', renderWindow);
+}
 $('play').addEventListener('click', start);
 $('pause').addEventListener('click', pause);
 $('stop').addEventListener('click', () => { pause(); setTime(0, true); });
@@ -780,14 +1045,18 @@ $('time').addEventListener('input', () => { pause(); setTime($('time').valueAsNu
 $('motion-case').addEventListener('change', () => {
   pause();
   ui.category = $('motion-case').value;
-  ui.history = [];
-  renderStage(); refreshComparison(true); renderTracks(); renderHistory();
+  ui.replay = null;
+  renderStage(); refreshComparison(true); renderList(); renderTree(); renderTracks(); renderHistory();
 });
-for (const id of ['compare-mode', 'time-a', 'time-b', 'include-fixed']) $(id).addEventListener('change', () => refreshComparison(true));
+for (const id of ['compare-mode', 'time-a', 'time-b', 'include-fixed']) $(id).addEventListener('change', () => {
+  if (id !== 'include-fixed') ui.replay = null;
+  refreshComparison(true);
+});
 for (const [button, input] of [['set-a', 'time-a'], ['set-b', 'time-b']]) $(button).addEventListener('click', () => {
   $(input).value = ui.time;
+  ui.replay = null;
   $('compare-mode').value = 'ab';
   refreshComparison(true);
 });
-if (document.documentElement.dataset.revision) $('edition').textContent = '版 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 設定 v1';
+if (document.documentElement.dataset.revision) $('edition').textContent = '第2次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 設定 v1／履歴 v2';
 changeWork(works[0].id);

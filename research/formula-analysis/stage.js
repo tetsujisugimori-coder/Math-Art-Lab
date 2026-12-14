@@ -16,6 +16,21 @@ function applyAttributes(item, attributes) {
   }
 }
 
+function extent(points) {
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of points) {
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
+  }
+  return box;
+}
+
+function withinView([left, top, right, bottom], [x, y, w, h], padding) {
+  return right >= x - padding && left <= x + w + padding && bottom >= y - padding && top <= y + h + padding;
+}
+
 export function pathData(points, closed) {
   return points.length ? 'M' + points.map(([x, y]) => number(x) + ' ' + number(y)).join('L') + (closed ? 'Z' : '') : '';
 }
@@ -76,9 +91,22 @@ export function createStage(stage, onSelect) {
     drawing.replaceChildren(...paths);
   }
 
-  function render(work, {t, edits, graph, raw, selection, pins, solo, overlay, count, unit, view, dim, forceAll = false}) {
+  function render(work, {t, edits, graph, raw, selection, pins, solo, overlay, count, unit, view, dim, forceAll = false,
+    assembly = null, cull = false}) {
+    // Prepare a complete frame before changing SVG, so an invalid frame leaves the previous image intact.
+    const updates = new Map();
+    for (const formula of work.formulas) {
+      const old = cache.get(formula.id);
+      const moment = formula.motion.length ? t : 0;
+      if (forceAll || !old || old.formula !== formula || old.time !== moment || old.edit !== edits[formula.id]) {
+        const frame = evaluateFormula(formula, t, work, edits[formula.id]);
+        const elements = frame.elements.map((item) => ({...item, screenExtent: extent(item.points), rawExtent: extent(item.rawPoints)}));
+        updates.set(formula.id, {frame: {...frame, elements}, time: moment, edit: edits[formula.id], formula});
+      }
+    }
     const key = JSON.stringify([view, graph]);
-    if (key !== viewKey) {
+    const viewChanged = key !== viewKey;
+    if (viewChanged) {
       stage.setAttribute('viewBox', view.join(' '));
       stage.dataset.graph = graph;
       if (graph) drawGrid(grid, view);
@@ -88,23 +116,24 @@ export function createStage(stage, onSelect) {
     const parts = [...new Set(work.formulas.map((item) => item.partId))].slice(0, count);
     const includedParts = new Set(parts);
     const active = overlay ? new Set([selection, ...pins]) : new Set([selection]);
-    const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim]);
+    const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim, Boolean(assembly), cull,
+      assembly?.key, cull ? key : null]);
     const appearanceChanged = appearance !== selectionKey;
     selectionKey = appearance;
     visible = [];
     const highlighted = [];
     work.formulas.forEach((formula, index) => {
-      const old = cache.get(formula.id);
-      const moment = formula.motion.length ? t : 0;
-      const updated = forceAll || !old || old.time !== moment || old.edit !== edits[formula.id];
-      const frame = updated ? evaluateFormula(formula, t, work, edits[formula.id]) : old.frame;
-      if (updated) cache.set(formula.id, {frame, time: moment, edit: edits[formula.id]});
-      const on = (unit === 'group' ? includedParts.has(formula.partId) : index < count)
+      const updated = updates.has(formula.id);
+      if (updated) cache.set(formula.id, updates.get(formula.id));
+      const {frame} = cache.get(formula.id);
+      const included = (assembly || (unit === 'group' ? includedParts.has(formula.partId) : index < count))
         && (frame.visible || (graph && active.has(formula.id) && !edits[formula.id]?.hidden))
         && (!graph || formula.kind !== 'manual') && (!solo || active.has(formula.id));
       const selected = dim && active.has(formula.id);
       frame.elements.forEach((element, i) => {
         const node = nodes.get(formula.id)[i];
+        const on = included && (!assembly || assembly.shown.has(element.id)) &&
+          (!cull || withinView(raw ? element.rawExtent : element.screenExtent, view, (element.style.width ?? 1) + 3));
         if (updated || appearanceChanged) {
           node.style.display = on ? '' : 'none';
           if (on) {
@@ -120,7 +149,7 @@ export function createStage(stage, onSelect) {
         if (on) {
           const points = raw ? element.rawPoints : element.points;
           if (formula.kind !== 'manual') visible.push({formula, node, element, points});
-          if (selected) highlighted.push(svg('path', {d: node.getAttribute('d'), fill: 'none', stroke: '#9a3d26',
+          if (selected || assembly?.focused.has(element.id)) highlighted.push(svg('path', {d: node.getAttribute('d'), fill: 'none', stroke: '#9a3d26',
             'stroke-width': 2.2, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round'}));
         }
       });

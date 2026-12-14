@@ -26,9 +26,14 @@
   <main>
     <div class="modebar">
       <nav aria-label="観察モード" id="modes">
-        <button type="button" data-mode="view" aria-pressed="false">鑑賞</button>
-        <button type="button" data-mode="analysis" aria-pressed="true">数式解析</button>
+        <button type="button" data-mode="view" aria-pressed="false">完成画</button>
+        <button type="button" data-mode="graph" aria-pressed="false">数式グラフ</button>
+        <button type="button" data-mode="build" aria-pressed="false">制作過程</button>
+        <button type="button" data-mode="analysis" aria-pressed="true">部位別解析</button>
         <button type="button" data-mode="motion" aria-pressed="false">動作解析</button>
+        <button type="button" data-mode="experiment" aria-pressed="false">数式実験</button>
+        <button type="button" data-mode="compare" aria-pressed="false">作品比較</button>
+        <button type="button" data-mode="guide" aria-pressed="false">数学解説</button>
       </nav>
       <span id="work-count" class="work-count"></span>
     </div>
@@ -64,6 +69,7 @@
         </header>
         <div class="artframe">
           <svg id="stage" role="img" tabindex="-1" aria-label="作品。キーボードで選択する場合は数式一覧を使用できます。" xmlns="http://www.w3.org/2000/svg"></svg>
+          <aside id="formula-window" aria-label="数式情報窓" hidden><div id="window-body"></div><svg id="window-lens" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"></svg></aside>
           <section id="hit-choices" hidden aria-labelledby="hits-title"><h3 id="hits-title">重なる曲線を選ぶ</h3><div id="hits"></div><button id="close-hits" type="button">閉じる</button></section>
         </div>
         <p id="selection-label" hidden></p>
@@ -81,6 +87,42 @@
           <span>座標 x→ y↓</span>
         </div>
         <p id="work-description" class="work-description"></p>
+        <details class="assembly" id="window-controls">
+          <summary>数式の文字窓</summary>
+          <div class="assembly-content">
+            <label>方式 <select id="window-mode"><option value="off">閉じる</option><option value="fixed">画面端</option><option value="follow">部位に追従</option><option value="note">注釈</option><option value="timeline">変化時系列</option><option value="lens">レンズ</option><option value="scouter">スカウター</option></select></label>
+            <label>位置 <select id="window-corner"><option value="right">右下</option><option value="left">左下</option><option value="top">右上</option></select></label>
+            <label>内容 <select id="window-content"><option value="reason">変化・由来</option><option value="formula">数式</option></select></label>
+            <label>密度 <select id="window-density"><option value="short">要点</option><option value="full">詳細</option></select></label>
+            <label>幅 <input id="window-width" type="range" min="180" max="360" value="250"></label>
+            <label>文字 <input id="window-size" type="range" min="12" max="20" value="14"></label>
+            <label>不透明度 <input id="window-opacity" type="range" min=".55" max="1" step=".05" value=".95"></label>
+          </div>
+        </details>
+        <section id="build-panel" class="panel build-panel" hidden aria-labelledby="build-title">
+          <h3 id="build-title">数式が作品になるまで</h3>
+          <div class="assembly-content">
+            <label>単位 <select id="build-unit"><option value="formula">数式</option><option value="element">描画要素</option><option value="part">部位</option><option value="layer">画層グループ</option><option value="kind">数式形式</option></select></label>
+            <label>順序 <select id="build-order"><option value="paint">実際の描画順</option><option value="learn">学習用（数式形式順）</option></select></label>
+            <label>速度 <select id="build-speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+            <button id="build-play" type="button">再生</button><button id="build-stop" type="button">停止</button>
+            <button id="build-back" type="button">戻す</button><button id="build-next" type="button">進む</button>
+            <label class="assembly-range">組立位置 <input id="build-position" type="range" min="0" value="0"><output id="build-counter"></output></label>
+            <label><input type="checkbox" id="build-dual"> 一手前と並べる</label>
+          </div>
+          <p id="build-note" class="hint"></p>
+        </section>
+        <section id="comparison-panel" class="panel build-panel" hidden aria-labelledby="comparison-title">
+          <div class="panel-heading"><h3 id="comparison-title">別の作品と同時刻を観る</h3><label id="comparison-picker">右側の作品 <select id="comparison-work"></select></label></div>
+          <p id="comparison-label" class="hint"></p>
+          <svg id="comparison-stage" role="img" aria-label="比較対象" xmlns="http://www.w3.org/2000/svg"></svg>
+        </section>
+        <section id="guide-panel" class="panel build-panel" hidden aria-labelledby="guide-title">
+          <h3 id="guide-title">数学解説</h3>
+          <p>ベジェ曲線は4つの制御点を重み付けして通り道を作ります。楕円は媒介変数で回転する点を追跡します。明示関数は各 x から y を、領域は上下の境界から色面を作ります。</p>
+          <p>係数と時刻は実効値を決めます。局所・親変換を通すと作品上の位置が決まります。カメラと照明の対照では同じ曲線に画面側の変更を加えます。</p>
+          <dl><dt>数式芸術工房</dt><dd>作品と部位の形状・素材を制作する。</dd><dt>数式解析工房</dt><dd>同じ式・描画要素から計算経路を確認する。</dd><dt>数式アート演出工房</dt><dd>同じ座標データにカメラ・色彩・注釈を重ねて比較する。</dd></dl>
+        </section>
         <details class="assembly">
           <summary>組み立てを観察</summary>
           <div class="assembly-content">
@@ -104,7 +146,7 @@
         <button id="play" type="button">▶ 再生</button><button id="pause" type="button">一時停止</button><button id="stop" type="button">停止</button>
         <button id="frame-back" type="button" aria-label="1コマ戻す">‹ コマ</button><button id="frame-next" type="button" aria-label="1コマ進む">コマ ›</button>
         <label>速度 <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
-        <label>再生条件 <select id="motion-case"><option value="art">作品の動作</option><option value="camera">カメラのみ・工房対照</option></select></label>
+        <label>再生条件 <select id="motion-case"><option value="art">作品の動作</option><option value="camera">カメラのみ・工房対照</option><option value="light">照明のみ・創作対照</option><option value="cloud" disabled>赤富士の雲の移動・創作対照</option></select></label>
       </div>
       <label class="time-line">時刻 <input id="time" type="range" min="0" step=".001" value="0"></label>
       <div class="motion-detail">
@@ -116,10 +158,10 @@
           <label><input id="include-fixed" type="checkbox"> 変化なしも表示</label>
         </div>
         <div id="diff-summary"></div><div id="diff-list"></div>
-        <details><summary>今回の操作で記録した動作</summary><ol id="history"></ol></details>
+        <details><summary>編集・動作履歴</summary><div class="edit-actions"><button type="button" data-action="save-history">履歴JSONを保存</button></div><ol id="history"></ol></details>
       </div>
     </section>
-    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第1次開発 · 設定スキーマ v1</span></footer>
+    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第2次開発 · 設定 v1／履歴 v2</span></footer>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
   <script type="module" src="./studio.js"></script>

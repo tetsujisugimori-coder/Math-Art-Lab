@@ -1,12 +1,16 @@
+import {certifyEdit} from './bounds.js';
+
 export const EPSILON = 1e-8;
 export const identity = Object.freeze([1, 0, 0, 1, 0, 0]);
 export const labels = {
-  expression: '関数形式・式', coefficients: '入力係数', domain: '定義域', time: '時間変数・実効値',
-  local: '局所変換', parent: '親部位の変換', visibility: '表示状態', camera: 'カメラ', style: '色彩・描画効果',
+  expression: '関数形式・式', coefficients: '入力係数', domain: '定義域', time: '時間変数',
+  effective: '実効値', local: '局所変換', parent: '親部位の変換', coordinates: '描画座標',
+  visibility: '表示状態', camera: 'カメラ', style: '色彩・描画効果',
 };
 export const kinds = {
   bezier: '三次ベジェ', ellipse: '媒介変数・楕円', explicit: '明示関数', parametric: '媒介変数',
   polyline: '折れ線・手動座標', manual: '手動座標・地色',
+  area: '関数の間の領域',
 };
 
 const sum = (values) => values.reduce((a, b) => a + b, 0);
@@ -16,6 +20,7 @@ const operations = {
   '/': ([a, b]) => a / b, '^': ([a, b]) => a ** b,
   sin: ([a]) => Math.sin(a), cos: ([a]) => Math.cos(a),
   min: (v) => Math.min(...v), max: (v) => Math.max(...v),
+  '<': ([a, b]) => a < b, '<=': ([a, b]) => a <= b,
   smooth: ([a]) => { const u = Math.min(1, Math.max(0, a)); return u * u * (3 - 2 * u); },
 };
 
@@ -23,6 +28,7 @@ export function evaluate(expression, variables) {
   if (typeof expression === 'number') return expression;
   if (typeof expression === 'string') return variables[expression];
   const [operator, ...operands] = expression;
+  if (operator === 'case') return evaluate(operands[evaluate(operands[0], variables) ? 1 : 2], variables);
   return operations[operator](operands.map((operand) => evaluate(operand, variables)));
 }
 
@@ -31,6 +37,8 @@ export function latex(expression, independent = 'u') {
     ? String(+expression.toPrecision(11)) : '\\mathrm{' + (expression === 'u' ? independent : expression).replaceAll('_', '\\_') + '}';
   const [operator, ...args] = expression;
   const terms = args.map((argument) => latex(argument, independent));
+  if (operator === 'case') return '\\begin{cases}' + terms[1] + '&' + terms[0] + '\\\\' + terms[2] + '&\\text{otherwise}\\end{cases}';
+  if (operator === '<' || operator === '<=') return terms[0] + (operator === '<' ? '<' : '\\le ') + terms[1];
   if (operator === '^') return '\\left(' + terms[0] + '\\right)^{' + terms[1] + '}';
   if (operator === '/') return '\\frac{' + terms[0] + '}{' + terms[1] + '}';
   if (operator === '-' && terms.length === 1) return '-\\left(' + terms[0] + '\\right)';
@@ -91,6 +99,13 @@ function geometryPoints(geometry, domain, variables) {
         const scope = {...variables, u, x: u};
         return [geometry.kind === 'explicit' ? u : evaluate(geometry.x, scope), evaluate(geometry.y, scope)];
       }, domain, geometry.samples ?? 56);
+    case 'area': {
+      const boundary = (expression) => samples((u) => [u, evaluate(expression, {...variables, u, x: u})], domain, geometry.samples ?? 72);
+      const upper = boundary(geometry.top);
+      const lower = boundary(geometry.bottom);
+      if (upper.some((point, i) => point[1] > lower[i][1] + EPSILON)) throw new RangeError('領域の上下の境界が交差しています。');
+      return [...upper, ...lower.reverse()];
+    }
     default:
       throw new TypeError('描画形式を確認してください。');
   }
@@ -108,6 +123,7 @@ export function evaluateFormula(formula, t, work, edit = {}, includePoints = tru
   Object.assign(variables, frame.params);
   const local = frame.local ?? formula.localExpressions?.map((item) => evaluate(item, variables)) ?? identity;
   const parent = frame.parent ?? formula.parentExpressions?.map((item) => evaluate(item, variables)) ?? identity;
+  if (![...Object.values(effective), ...local, ...parent].every(Number.isFinite)) throw new RangeError('実効値・変換の有限値を確認してください。');
   const originalVisibility = frame.visible ?? (formula.visibleExpression === undefined || Boolean(evaluate(formula.visibleExpression, variables)));
   const visible = edit.hidden === undefined ? originalVisibility : !edit.hidden;
   const domain = edit.domain ?? frame.domain ?? formula.domain;
@@ -115,10 +131,12 @@ export function evaluateFormula(formula, t, work, edit = {}, includePoints = tru
   const elements = formula.elements.map((element) => {
     const geometry = edit.expression === undefined ? element.geometry : {...element.geometry, y: edit.expression};
     const style = {...element.style, ...frame.style, ...edit.style};
-    const common = {id: element.id, geometry, style, closed: Boolean(element.closed && fullDomain)};
+    const elementLocal = element.localExpressions?.map((item) => evaluate(item, variables)) ?? identity;
+    if (!elementLocal.every(Number.isFinite)) throw new RangeError('描画要素の変換が有限ではありません。');
+    const common = {id: element.id, geometry, style, local: elementLocal, closed: Boolean(element.closed && (fullDomain || geometry.kind === 'area'))};
     if (!includePoints) return common;
     const rawPoints = geometryPoints(geometry, domain, variables);
-    const points = rawPoints.map((point) => applyMatrix(applyMatrix(point, local), parent));
+    const points = rawPoints.map((point) => applyMatrix(applyMatrix(applyMatrix(point, elementLocal), local), parent));
     if (points.some((point) => point.some((value) => !Number.isFinite(value) || Math.abs(value) > 10000))) {
       throw new RangeError('描画範囲内の有限値を指定してください。');
     }
@@ -134,6 +152,7 @@ export function expressionLatex(geometry) {
       + ',\\quad (r_x,r_y)=' + vectorLatex(geometry.radii) + ',\\quad \\theta=' + latex(geometry.angle ?? 0);
     case 'explicit': return 'y=' + latex(geometry.y, 'x');
     case 'parametric': return 'x(u)=' + latex(geometry.x) + ',\\qquad y(u)=' + latex(geometry.y);
+    case 'area': return latex(geometry.top, 'x') + '\\le y\\le ' + latex(geometry.bottom, 'x');
     case 'polyline': return 'P_j(u)=(1-u)P_j+uP_{j+1}';
     default: return '';
   }
@@ -161,12 +180,41 @@ function equal(a, b) {
 export function compare(a, b) {
   const fields = {
     expression: [a.elements.map(({geometry}) => geometry), b.elements.map(({geometry}) => geometry)],
-    coefficients: [a.params, b.params], domain: [a.domain, b.domain], time: [a.effective, b.effective],
-    local: [a.local, b.local], parent: [a.parent, b.parent], visibility: [a.visible, b.visible],
+    coefficients: [a.params, b.params], domain: [a.domain, b.domain], effective: [a.effective, b.effective],
+    local: [[a.local, ...a.elements.map((element) => element.local)], [b.local, ...b.elements.map((element) => element.local)]],
+    parent: [a.parent, b.parent], visibility: [a.visible, b.visible],
     style: [a.elements.map(({style}) => style), b.elements.map(({style}) => style)],
   };
-  return Object.entries(fields).filter(([key, [before, after]]) => !equal(before, after) && (key !== 'time' || a.t !== b.t))
+  const changed = Object.entries(fields).filter(([, [before, after]]) => !equal(before, after))
     .map(([key, [before, after]]) => ({key, before, after}));
+  if (a.t !== b.t && changed.some(({key}) => ['effective', 'local', 'parent', 'domain', 'visibility', 'style'].includes(key))) {
+    changed.unshift({key: 'time', before: a.t, after: b.t});
+  }
+  return changed;
+}
+
+export function compareCoordinates(a, b) {
+  let max = 0;
+  let first;
+  let countA = 0;
+  let countB = 0;
+  let changed = false;
+  a.elements.forEach(({points}, elementIndex) => {
+    const next = b.elements[elementIndex]?.points ?? [];
+    countA += points.length;
+    countB += next.length;
+    changed ||= points.length !== next.length;
+    for (let i = 0; i < Math.min(points.length, next.length); i++) {
+      const displacement = Math.hypot(next[i][0] - points[i][0], next[i][1] - points[i][1]);
+      max = Math.max(max, displacement);
+      if (!equal(points[i], next[i])) {
+        changed = true;
+        first ??= {before: points[i], after: next[i]};
+      }
+    }
+  });
+  if (changed) return {key: 'coordinates', before: {sampleCount: countA, ...first?.before && {point: first.before}},
+    after: {sampleCount: countB, maxDisplacement: max, ...first?.after && {point: first.after}}};
 }
 
 const plain = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
@@ -220,9 +268,8 @@ export function validateEdit(formula, candidate, work) {
     if (typeof candidate.hidden !== 'boolean') throw new TypeError('表示設定を確認してください。');
     edit.hidden = candidate.hidden;
   }
-  for (const time of [0, work.duration * .37, work.duration / 2, work.duration]) {
-    evaluateFormula(formula, time, work, edit);
-  }
+  certifyEdit(formula, edit, work);
+  evaluateFormula(formula, 0, work, edit);
   return edit;
 }
 
