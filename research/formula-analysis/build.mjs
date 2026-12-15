@@ -13,7 +13,8 @@ if (!file || Boolean(head) !== Boolean(tree) || [head, tree].some((oid) => oid &
 
 const output = resolve(file);
 const sources = new Set(['studio.js', 'stage.js', 'engine.js', 'works.js', 'synthetic.js', 'bounds.js', 'history.js',
-  'ukiyoe-works.js', 'ukiyoe-common.js', 'ukiyoe-landscapes.js', 'ukiyoe-people.js', 'presentation.js']);
+  'ukiyoe-works.js', 'ukiyoe-common.js', 'ukiyoe-landscapes.js', 'ukiyoe-people.js', 'presentation.js',
+  'model-identity.js', 'original-works.js', 'hybrid.js', 'streams.js']);
 const sourceModules = {
   name: 'studio-sources',
   setup(builder) {

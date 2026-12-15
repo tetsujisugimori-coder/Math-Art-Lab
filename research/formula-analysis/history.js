@@ -1,11 +1,11 @@
 import {validateSettings} from './engine.js';
+import {modelGeneration} from './model-identity.js';
+export {modelGeneration} from './model-identity.js';
 
 export const historyLimit = 96;
 export const historyBytes = 900_000;
 const conditions = new Set(['art', 'camera', 'light', 'cloud']);
 const encoder = new TextEncoder();
-
-export const modelGeneration = (work) => 'formula-studio/2.1/' + work.id;
 
 export class Journal {
   constructor(work) {
@@ -56,7 +56,7 @@ export class Journal {
 
   data() {
     return {
-      schemaVersion: 2, model: this.model, artworkId: this.work.id,
+      schemaVersion: 3, model: this.model, artworkId: this.work.id,
       editCursor: this.editCursor, generations: Object.fromEntries(this.generations), entries: this.entries,
     };
   }
@@ -70,7 +70,7 @@ export class Journal {
   }
 
   static open(payload, work) {
-    if (!payload || payload.schemaVersion !== 2 || payload.model !== modelGeneration(work) || payload.artworkId !== work.id ||
+    if (!payload || payload.schemaVersion !== 3 || payload.model !== modelGeneration(work) || payload.artworkId !== work.id ||
       !payload.generations || !Array.isArray(payload.entries) || payload.entries.length > historyLimit ||
       encoder.encode(JSON.stringify(payload)).length > historyBytes) throw new RangeError('この作品と同じモデル世代の履歴JSONを指定してください。');
     const journal = new Journal(work);

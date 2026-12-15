@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>数式解析工房 | Math-Art-Lab</title>
+  <title>3工房統合ポータル | Math-Art-Lab</title>
   <link rel="stylesheet" href="./studio.css">
 </head>
 <body>
   <header class="masthead">
     <div class="brand">
       <span class="seal" aria-hidden="true">数</span>
-      <div><p>Math-Art-Lab / 研究展示</p><h1>数式解析工房</h1></div>
+      <div><p>Math-Art-Lab / 研究展示</p><h1>3工房統合ポータル</h1></div>
     </div>
     <div class="header-actions">
       <label class="work-picker">作品 <select id="artwork" aria-label="作品"></select></label>
@@ -24,6 +24,20 @@
     <p>観察座標は原作と同じ右向き x・下向き y です。編集データはこの画面で保持し、設定JSONで保存できます。</p>
   </aside>
   <main>
+    <section class="portal" aria-labelledby="portal-title">
+      <div class="portal-lead"><p>関数グラフアート</p><h2 id="portal-title">作品を観る。式をたどる。</h2>
+        <div id="featured-works" class="featured-works" aria-label="新作を開く"></div>
+      </div>
+      <nav class="workshops" aria-label="3工房">
+        <button type="button" data-workshop="art" aria-pressed="false"><b>数式芸術工房</b><span>鑑賞・制作過程</span></button>
+        <button type="button" data-workshop="analysis" aria-pressed="true"><b>数式解析工房</b><span>数式・座標・因果</span></button>
+        <button type="button" data-workshop="effects" aria-pressed="false"><b>数式アート演出工房</b><span>照明・カメラ・文字窓</span></button>
+      </nav>
+      <nav class="portal-utilities" aria-label="研究入口">
+        <button type="button" data-entrance="build">制作を観る</button><button type="button" data-entrance="guide">数学を学ぶ</button>
+        <button type="button" data-entrance="lab">描画技術を比較</button>
+      </nav>
+    </section>
     <div class="modebar">
       <nav aria-label="観察モード" id="modes">
         <button type="button" data-mode="view" aria-pressed="false">完成画</button>
@@ -87,13 +101,25 @@
           <span>座標 x→ y↓</span>
         </div>
         <p id="work-description" class="work-description"></p>
+        <details class="assembly" id="render-controls">
+          <summary>描画・解析の比較条件</summary>
+          <div class="assembly-content">
+            <label>描画 <select id="renderer"><option value="svg">SVG</option><option value="canvas">Canvas＋SVG</option><option value="webgl">WebGL合成＋SVG（試作）</option></select></label>
+            <label>更新 <select id="stream-mode"><option value="coupled">描画30／解析30 Hz</option><option value="split30">描画60／解析30 Hz</option><option value="split10">描画60／解析10 Hz</option><option value="focus" selected>描画60／解析10 Hz＋選択優先</option></select></label>
+            <button id="toggle-effect" type="button" aria-pressed="false">照明を重ねる</button>
+            <output id="renderer-status" class="hint"></output><output id="stream-status" class="hint"></output>
+          </div>
+        </details>
         <details class="assembly" id="window-controls">
           <summary>数式の文字窓</summary>
           <div class="assembly-content">
             <label>方式 <select id="window-mode"><option value="off">閉じる</option><option value="fixed">画面端</option><option value="follow">部位に追従</option><option value="note">注釈</option><option value="timeline">変化時系列</option><option value="lens">レンズ</option><option value="scouter">スカウター</option></select></label>
             <label>位置 <select id="window-corner"><option value="right">右下</option><option value="left">左下</option><option value="top">右上</option></select></label>
             <label>内容 <select id="window-content"><option value="reason">変化・由来</option><option value="formula">数式</option></select></label>
-            <label>密度 <select id="window-density"><option value="short">要点</option><option value="full">詳細</option></select></label>
+            <label>密度 <select id="window-density"><option value="short">標準</option><option value="full">詳細</option><option value="research">研究者向け</option></select></label>
+            <label>レンズ <select id="lens-anchor"><option value="fixed">固定位置</option><option value="follow">部位に追従</option></select></label>
+            <label>倍率 <input id="lens-magnify" type="range" min="1" max="4" step=".25" value="1.5"></label>
+            <label>伸縮 <input id="lens-distortion" type="range" min=".7" max="1.4" step=".1" value="1"></label>
             <label>幅 <input id="window-width" type="range" min="180" max="360" value="250"></label>
             <label>文字 <input id="window-size" type="range" min="12" max="20" value="14"></label>
             <label>不透明度 <input id="window-opacity" type="range" min=".55" max="1" step=".05" value=".95"></label>
@@ -103,7 +129,8 @@
           <h3 id="build-title">数式が作品になるまで</h3>
           <div class="assembly-content">
             <label>単位 <select id="build-unit"><option value="formula">数式</option><option value="element">描画要素</option><option value="part">部位</option><option value="layer">画層グループ</option><option value="kind">数式形式</option></select></label>
-            <label>順序 <select id="build-order"><option value="paint">実際の描画順</option><option value="learn">学習用（数式形式順）</option></select></label>
+            <label>追加順 <select id="build-order"><option value="paint">描画位置を基準</option><option value="learn">学習順（数式形式）</option><option value="curated">演出順（地色・動作対象を先に）</option></select></label>
+            <label>方向 <select id="build-direction"><option value="1">組み立て</option><option value="-1">分解</option></select></label>
             <label>速度 <select id="build-speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
             <button id="build-play" type="button">再生</button><button id="build-stop" type="button">停止</button>
             <button id="build-back" type="button">戻す</button><button id="build-next" type="button">進む</button>
@@ -156,12 +183,19 @@
           <label>時刻 A <input id="time-a" type="number" min="0" step=".001" value="0"></label><button id="set-a" type="button" title="現在時刻をAに設定">現在→A</button>
           <label>時刻 B <input id="time-b" type="number" min="0" step=".001" value="0"></label><button id="set-b" type="button" title="現在時刻をBに設定">現在→B</button>
           <label><input id="include-fixed" type="checkbox"> 変化なしも表示</label>
+          <label>ヒートマップ <select id="heat-mode"><option value="off">表示なし</option><option value="expression">数式変更</option><option value="effective">実効値</option><option value="coordinates">描画座標</option><option value="impact">波及部位</option><option value="visibility">可視性</option><option value="scene">カメラ・色彩・照明</option></select></label>
+          <button id="interval-probe" type="button">区間内で動いて戻る式を探す</button>
         </div>
+        <p id="heat-legend" class="hint"></p><div id="interval-result" class="hint"></div>
+        <details id="cause-panel"><summary>選択式の因果グラフ</summary>
+          <label>参照状態 <select id="cause-state"><option value="current">現在</option><option value="original">原版</option><option value="before">比較A／履歴A</option><option value="after">比較B／履歴B</option></select></label>
+          <div id="cause-graph"></div>
+        </details>
         <div id="diff-summary"></div><div id="diff-list"></div>
         <details><summary>編集・動作履歴</summary><div class="edit-actions"><button type="button" data-action="save-history">履歴JSONを保存</button></div><ol id="history"></ol></details>
       </div>
     </section>
-    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第2次開発 · 設定 v1／履歴 v2</span></footer>
+    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第3次開発 · 設定 v1／履歴 v3</span></footer>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
   <script type="module" src="./studio.js"></script>
