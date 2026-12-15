@@ -76,14 +76,17 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
   let cache = new Map();
   let selectionKey = '';
   let viewKey = '';
-  let visible = [];
+  let visible = new Map();
+  let previousWork, previousEdits, previousFullPaint;
+  let preparedWork, ordered, moving, groups;
 
   function reset(work) {
     surface?.reset();
     nodes = new Map();
     cache = new Map();
-    visible = [];
+    visible = new Map();
     selectionKey = '';
+    previousWork = previousEdits = previousFullPaint = preparedWork = undefined;
     const paths = [];
     for (const formula of work.formulas) {
       const elements = formula.elements.map((element) => svg('path', {'data-element': element.id, 'data-formula': formula.id,
@@ -96,19 +99,33 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
 
   function render(work, {t, edits, graph, raw, selection, pins, solo, overlay, count, unit, view, dim, forceAll = false,
     assembly = null, cull = false, renderer = 'svg', heat = null}) {
+    if (preparedWork !== work) {
+      preparedWork = work;
+      ordered = work.formulas.map((formula, index) => ({formula, index}));
+      moving = ordered.filter(({formula}) => formula.motion.length || formula.frame);
+      groups = [...new Set(work.formulas.map((formula) => formula.partId))];
+    }
+    const key = JSON.stringify([view, graph]);
+    const viewChanged = key !== viewKey;
+    const active = overlay ? new Set([selection, ...pins]) : new Set([selection]);
+    const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim, Boolean(assembly), cull,
+      assembly?.key, cull ? key : null]);
+    const appearanceChanged = appearance !== selectionKey;
+    const sparse = renderer === 'svg' && !forceAll && !assembly && !heat?.size && !selection && !pins.size
+      && previousWork === work && previousEdits === edits && previousFullPaint
+      && !appearanceChanged;
+    const candidates = sparse ? moving : ordered;
     // Prepare a complete frame before changing SVG, so an invalid frame leaves the previous image intact.
     const updates = new Map();
-    for (const formula of work.formulas) {
+    for (const {formula} of candidates) {
       const old = cache.get(formula.id);
-      const moment = formula.motion.length ? t : 0;
+      const moment = formula.motion.length || formula.frame ? t : 0;
       if (forceAll || !old || old.formula !== formula || old.time !== moment || old.edit !== edits[formula.id]) {
         const frame = evaluateFormula(formula, t, work, edits[formula.id]);
         const elements = frame.elements.map((item) => ({...item, screenExtent: extent(item.points), rawExtent: extent(item.rawPoints)}));
         updates.set(formula.id, {frame: {...frame, elements}, time: moment, edit: edits[formula.id], formula});
       }
     }
-    const key = JSON.stringify([view, graph]);
-    const viewChanged = key !== viewKey;
     if (viewChanged) {
       stage.setAttribute('viewBox', view.join(' '));
       stage.dataset.graph = graph;
@@ -116,17 +133,12 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
       else grid.replaceChildren();
       viewKey = key;
     }
-    const parts = [...new Set(work.formulas.map((item) => item.partId))].slice(0, count);
-    const includedParts = new Set(parts);
-    const active = overlay ? new Set([selection, ...pins]) : new Set([selection]);
-    const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim, Boolean(assembly), cull,
-      assembly?.key, cull ? key : null]);
-    const appearanceChanged = appearance !== selectionKey;
+    const includedParts = unit === 'group' ? new Set(groups.slice(0, count)) : null;
     selectionKey = appearance;
-    visible = [];
+    if (!sparse) visible.clear();
     const highlighted = [];
     const raster = [];
-    work.formulas.forEach((formula, index) => {
+    for (const {formula, index} of candidates) {
       const updated = updates.has(formula.id);
       if (updated) cache.set(formula.id, updates.get(formula.id));
       const {frame} = cache.get(formula.id);
@@ -134,6 +146,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         && (frame.visible || (graph && active.has(formula.id) && !edits[formula.id]?.hidden))
         && (!graph || formula.kind !== 'manual') && (!solo || active.has(formula.id));
       const selected = dim && active.has(formula.id);
+      const rows = [];
       frame.elements.forEach((element, i) => {
         const node = nodes.get(formula.id)[i];
         const on = included && (!assembly || assembly.shown.has(element.id)) &&
@@ -146,7 +159,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
             applyAttributes(node, {
               d: pathData(points, element.closed), fill: graph ? 'none' : style.fill,
               stroke: graph ? colors[index % colors.length] : style.stroke,
-              'stroke-width': graph ? 1.55 : style.width, opacity: selection && dim && !selected ? .49 : style.opacity,
+              'stroke-width': graph ? 1.55 : style.width, opacity: selection && dim && !selected ? style.opacity * .49 : style.opacity,
             });
           }
         }
@@ -158,19 +171,26 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         if (on) {
           if (surface && renderer !== 'svg' && !graph) raster.push(node);
           const points = raw ? element.rawPoints : element.points;
-          if (formula.kind !== 'manual') visible.push({formula, node, element, points});
+          const box = raw ? element.rawExtent : element.screenExtent;
+          if (formula.kind !== 'manual' && Number(node.getAttribute('opacity')) > 0) {
+            rows.push({formula, node, element, points, box});
+          }
           if (mark && formula.kind !== 'manual') highlighted.push(svg('path', {'data-heat': mark.category, d: node.getAttribute('d'),
             fill: 'none', stroke: mark.color, 'stroke-opacity': mark.opacity, 'stroke-width': 3.2, 'vector-effect': 'non-scaling-stroke'}));
           if (selected || assembly?.focused.has(element.id)) highlighted.push(svg('path', {d: node.getAttribute('d'), fill: 'none', stroke: '#9a3d26',
             'stroke-width': 2.2, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round'}));
         }
       });
-    });
+      visible.set(index, rows);
+    }
     const activeRenderer = surface?.paint(graph ? 'svg' : renderer, view, raster) ?? 'svg';
     stage.dataset.renderer = activeRenderer;
     const layer = activeRenderer !== 'svg' ? '0' : '1';
     if (drawing.getAttribute('opacity') !== layer) drawing.setAttribute('opacity', layer);
     overlays.replaceChildren(...highlighted);
+    previousWork = work;
+    previousEdits = edits;
+    previousFullPaint = renderer === 'svg' && !heat?.size;
   }
 
   stage.addEventListener('click', (event) => {
@@ -178,13 +198,17 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     if (!matrix) return;
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     const position = [p.x, p.y];
+    const [left, top, width, height] = stage.getAttribute('viewBox').split(' ').map(Number);
+    if (p.x < left || p.x > left + width || p.y < top || p.y > top + height) { onSelect([]); return; }
     const radius = 8 / Math.max(.001, Math.hypot(matrix.a, matrix.b));
     const hits = new Map();
-    for (const {formula, node, element, points} of visible) {
-      if (!points.length) continue;
-      const near = points.some((current, i) => {
+    for (const rows of visible.values()) for (const {formula, node, element, points, box} of rows) {
+      const width = Number(node.getAttribute('stroke-width'));
+      const padding = radius + width / 2;
+      if (!points.length || !withinView(box, [p.x, p.y, 0, 0], padding)) continue;
+      const near = width > 0 && node.getAttribute('stroke') !== 'none' && points.some((current, i) => {
         if (i === 0 && !element.closed) return false;
-        return distance(position, points[i ? i - 1 : points.length - 1], current) <= (radius + Number(node.getAttribute('stroke-width')) / 2) ** 2;
+        return distance(position, points[i ? i - 1 : points.length - 1], current) <= padding ** 2;
       });
       const inside = node.getAttribute('fill') !== 'none' && (node.isPointInFill?.(p) ?? node === event.target);
       if (inside || near) hits.set(formula.id, (hits.get(formula.id) ?? 0) + 1);
