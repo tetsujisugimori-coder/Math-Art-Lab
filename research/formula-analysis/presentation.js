@@ -3,10 +3,14 @@ const formatOrder = ['manual', 'polyline', 'ellipse', 'explicit', 'parametric', 
 export function assemblySteps(work, unit, order) {
   const ordered = [...work.formulas];
   if (order === 'learn') ordered.sort((a, b) => formatOrder.indexOf(a.kind) - formatOrder.indexOf(b.kind));
+  if (order === 'curated') ordered.sort((a, b) => Number(b.kind === 'manual') - Number(a.kind === 'manual')
+    || Number(b.motion.length > 0) - Number(a.motion.length > 0));
+  const ranks = new Map(work.formulas.flatMap((formula) => formula.elements).map((item, index) => [item.id, index + 1]));
   const steps = new Map();
   function add(key, name, id, elements) {
-    if (!steps.has(key)) steps.set(key, {name, formula: id, elements: []});
+    if (!steps.has(key)) steps.set(key, {name, formula: id, elements: [], paintRanks: [], order});
     steps.get(key).elements.push(...elements);
+    steps.get(key).paintRanks.push(...elements.map((elementId) => ranks.get(elementId)));
   }
   for (const formula of ordered) {
     const ids = formula.elements.map((element) => element.id);
@@ -21,7 +25,7 @@ export function assemblySteps(work, unit, order) {
 
 export function assemblyFrame(steps, position, focus = true) {
   return {key: position + ':' + focus, shown: new Set(steps.slice(0, position).flatMap((item) => item.elements)),
-    focused: new Set(focus ? steps[position - 1]?.elements : [])};
+    focused: new Set(focus && position < steps.length ? steps[position - 1]?.elements : [])};
 }
 
 function mentions(structure, name) {
@@ -30,9 +34,9 @@ function mentions(structure, name) {
   return structure === name;
 }
 
-export function dependencies(formula) {
+export function dependencies(formula, evaluatedFrame) {
   const edges = [];
-  const points = formula.elements.map(({geometry}) => geometry);
+  const points = (evaluatedFrame?.elements ?? formula.elements).map(({geometry}) => geometry);
   const local = [formula.localExpressions, ...formula.elements.map((item) => item.localExpressions)];
   const variables = [...Object.keys(formula.params ?? {}), 't', 'phase', ...Object.keys(formula.parameterExpressions ?? {})];
   const expressions = Object.entries(formula.parameterExpressions ?? {});

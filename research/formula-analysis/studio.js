@@ -1,12 +1,15 @@
-import {compare, compareCoordinates, evaluateFormula, expressionLatex, geometryValues, kinds, labels, latex, validateEdit, validateSettings} from './engine.js';
+import {compare, compareCoordinates, compareSampling, evaluateFormula, expressionLatex, geometryValues, kinds, labels, latex, validateEdit, validateSettings} from './engine.js';
 import {createStage, svg} from './stage.js';
 import {makeSynthetic, syntheticCounts} from './synthetic.js';
 import {works as animalWorks} from './works.js';
 import {ukiyoeWorks} from './ukiyoe-works.js';
+import {originalWorks} from './original-works.js';
 import {Journal, historyBytes} from './history.js';
 import {assemblyFrame, assemblySteps, dependencies} from './presentation.js';
+import {effectSpec} from './model-identity.js';
+import {FrameStreams, streamRates} from './streams.js';
 
-const works = [...animalWorks, ...ukiyoeWorks];
+const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks];
 
 const $ = (id) => document.getElementById(id);
 const frameSize = 1 / 30;
@@ -18,12 +21,17 @@ const mobile = document.querySelector('.mobile-panels');
 const fuji = lookup.get('fuji');
 const cloudFormulas = new Map((fuji?.formulas ?? []).filter((formula) => formula.partId.startsWith('cloud'))
   .map((formula) => [formula.id, {...formula, motion: ['time', 'local'],
-    parameterExpressions: {...formula.parameterExpressions, cloudOffset: ['*', 24, ['sin', ['*', 2 * Math.PI, 'phase']]]},
+    parameterExpressions: {...formula.parameterExpressions, cloudOffset: ['*', effectSpec.cloud, ['sin', ['*', 2 * Math.PI, 'phase']]]},
     localExpressions: [1, 0, 0, 1, 'cloudOffset', 0]}]));
 const cloudWork = fuji && {...fuji, formulas: fuji.formulas.map((formula) => cloudFormulas.get(formula.id) ?? formula)};
 const ui = {work: works[0], mode: 'analysis', graph: false, time: 0, previous: 0, selection: '', pins: new Set(),
   group: '', page: 0, view: null, category: 'art', edits: {}, undo: [], redo: [], journal: new Journal(works[0]), replay: null, trackClock: 0, playing: false,
   lastFrame: 0, pendingFrame: null, compareRecords: new Map(), panel: 'stage'};
+const streams = new FrameStreams();
+let lastAnalysisWall = -Infinity;
+let comparisonStamp;
+let heatMarks = new Map();
+let effectEnabled = false;
 let formulas = new Map();
 let parts = new Map();
 let statusTimer;
@@ -61,7 +69,7 @@ const visible = (formula) => formula.visibleExpression !== undefined || formula.
   ? currentMeta(formula.id).visible : !hidden(formula.id);
 const workDimensions = () => ui.work.viewBox;
 const selected = () => formulas.get(ui.selection);
-const lightLevel = (time) => 1 + .19 * Math.sin(2 * Math.PI * time / ui.work.duration);
+const lightLevel = (time) => 1 + effectSpec.light * Math.sin(2 * Math.PI * time / ui.work.duration);
 
 function formatExpression(expression, variable = 'u') {
   if (typeof expression === 'number') return compact(expression);
@@ -234,6 +242,8 @@ function selectFormula(id, fromStage = false) {
   renderInspector();
   renderStage();
   renderTracks();
+  renderCause();
+  renderWindow();
 }
 
 const stage = createStage($('stage'), (ids) => {
@@ -244,7 +254,7 @@ const stage = createStage($('stage'), (ids) => {
     $('hit-choices').hidden = false;
     $('hits').firstElementChild.focus({preventScroll: true});
   }
-});
+}, {hybrid: true});
 
 function renderInspector() {
   const holder = $('inspector');
@@ -262,7 +272,8 @@ function renderInspector() {
   const paramEditor = element('details', '', {'data-editor': ''});
   paramEditor.append(element('summary', '係数・定義域を編集'));
   const samePart = element('input', '', {type: 'checkbox', id: 'edit-part'});
-  const partLabel = element('label', ' 部位内の同名係数にも適用');
+  const partLabel = element('label', ui.work.sharedParameterScope === 'artwork' ? ' 作品全体の同名係数にも適用' : ' 部位内の同名係数にも適用');
+  samePart.checked = ui.work.sharedParameterScope === 'artwork';
   partLabel.prepend(samePart);
   paramEditor.append(element('p', '編集用の値。チャンネル共通の変更は部位内に適用できます。', {class: 'hint'}), partLabel);
   for (const [key, value] of Object.entries(frame.params)) {
@@ -335,19 +346,18 @@ function updateInspector() {
   if (coefficients.length) $('live-inspector').append(line('入力　' + coefficients.join(' / ')));
   if (values.length) $('live-inspector').append(line('実効　' + values.join(' / ')));
   if (formula.parentExpressions) $('live-inspector').append(line('親行列　[' + frame.parent.map(compact).join(', ') + ']'));
-  const graph = dependencies(formula);
+  const graph = dependencies(formula, frame);
   if (comparison.length && graph.length) {
     const details = element('details');
     details.append(element('summary', '計算上の依存関係'), element('p',
       graph.map(([source, target]) => source + ' → ' + target).join(' ／ '), {class: 'hint'}));
     $('live-inspector').append(details);
   }
-  renderWindow();
 }
 
 function camera(t, condition = ui.category) {
   const phase = t / ui.work.duration;
-  return condition === 'camera' ? [Math.sin(phase * Math.PI * 2) * 64, 0] : [0, 0];
+  return condition === 'camera' ? [Math.sin(phase * Math.PI * 2) * effectSpec.camera, 0] : [0, 0];
 }
 
 const secondary = createStage($('comparison-stage'), () => {});
@@ -381,13 +391,21 @@ function renderStage() {
     pins: ui.pins, solo: ui.mode !== 'view' && $('solo').checked, overlay: ui.mode !== 'view' && $('overlay').checked,
     count: ['view', 'compare', 'build'].includes(ui.mode) ? Infinity : Number($('assembly-count').value), unit: $('assembly-unit').value,
     view: [view[0] + pan[0], view[1] + pan[1], view[2], view[3]], dim: !['view', 'build'].includes(ui.mode), cull: true,
-    assembly: ui.mode === 'build' ? assemblyFrame(buildSteps, pos) : null});
-  $('stage').style.filter = ui.category === 'light' ? 'brightness(' + lightLevel(ui.time) + ') saturate(1.12)' : '';
+    assembly: ui.mode === 'build' ? assemblyFrame(buildSteps, pos) : null,
+    renderer: $('renderer').value, heat: ui.mode === 'motion' ? heatMarks : null});
+  const filter = ui.category === 'light' || effectEnabled ? 'brightness(' + (effectEnabled ? 1.10 : lightLevel(ui.time)) + ') saturate(1.12)' : '';
+  $('stage').style.filter = filter;
+  $('stage').parentElement.style.setProperty('--stage-filter', filter || 'none');
+  const renderer = $('stage').dataset.renderer;
+  $('renderer-status').textContent = renderer === 'webgl-svg' ? 'Canvasラスタ → WebGL合成、選択はSVG'
+    : renderer === 'canvas-svg' ? ($('renderer').value === 'webgl' ? 'WebGL未使用／Canvas＋SVG' : 'Canvas＋SVG')
+    : 'SVG';
+  streams.drawTime = ui.time;
+  renderStreamStamp();
   const formula = selected();
   $('selection-label').hidden = !formula || ui.mode === 'view';
   if (formula) $('selection-label').textContent = '選択中　' + formula.part + ' ／ ' + formula.name + ' · ' + formula.id;
   renderSecondary(edition);
-  renderWindow();
 }
 
 function compareFrames(a, b, before = ui.edits, after = ui.edits, condition = ui.category, includeCoordinates = true) {
@@ -399,10 +417,18 @@ function compareFrames(a, b, before = ui.edits, after = ui.edits, condition = ui
     const prior = before[formula.id];
     const next = after[formula.id];
     if (prior === next && (!formula.motion.length || at === bt)) continue;
-    const result = compare(evaluateFormula(formula, at, ui.work, prior, false), evaluateFormula(formula, bt, ui.work, next, false));
-    if (includeCoordinates && result.some(({key}) => ['expression', 'coefficients', 'domain', 'effective', 'local', 'parent'].includes(key))) {
-      const difference = compareCoordinates(evaluateFormula(formula, at, ui.work, prior), evaluateFormula(formula, bt, ui.work, next));
-      if (difference) result.push(difference);
+    const first = evaluateFormula(formula, at, ui.work, prior, false);
+    const last = evaluateFormula(formula, bt, ui.work, next, false);
+    const result = compare(first, last);
+    if ((includeCoordinates === true || includeCoordinates === formula.id)
+      && result.some(({key}) => ['expression', 'coefficients', 'domain', 'effective', 'local', 'parent'].includes(key))) {
+      const difference = compareCoordinates(first, last);
+      if (difference) {
+        result.push(difference);
+        if (difference.after.shapeDisplacement > 1e-8) result.push({key: 'shape', before: '局所形状A', after: {maxDisplacement: difference.after.shapeDisplacement}});
+      }
+      const sampling = compareSampling(first, last);
+      if (sampling) result.push(sampling);
     }
     if (result.length) changes.set(formula.id, result);
   }
@@ -422,25 +448,37 @@ function renderWindow() {
   const flags = ui.compareRecords.get(formula.id) ?? [];
   window.dataset.window = mode;
   window.dataset.corner = $('window-corner').value;
+  window.dataset.follows = String((mode === 'follow' || (mode === 'lens' && $('lens-anchor').value === 'follow'))
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   window.style.setProperty('--window-width', $('window-width').value + 'px');
   window.style.setProperty('--window-size', $('window-size').value + 'px');
   window.style.setProperty('--window-opacity', $('window-opacity').value);
   const body = $('window-body');
-  const lines = [element('strong', formula.name), element('p', second(ui.time) + ' · ' + formula.part)];
-  if ($('window-content').value === 'formula') lines.push(element('p', mathText(frame.elements[0].geometry)));
+  const lines = [element('strong', formula.name), element('p', second(frame.t) + ' · ' + formula.part)];
+  if ($('window-content').value === 'formula' || mode === 'scouter') lines.push(element('p', mathText(frame.elements[0].geometry)));
   else lines.push(element('p', flags.length ? flags.map(({key}) => labels[key]).join(' ／ ') : '比較で変化なし'));
   if (mode === 'timeline') {
     for (const record of ui.journal.entries.slice(0, 3)) lines.push(element('p', second(record.a) + ' → ' + second(record.b) + '　' + record.summary.join('、')));
   }
-  if ($('window-density').value === 'full') {
+  const density = $('window-density').value;
+  if (density !== 'short' || mode === 'scouter') {
+    lines.push(element('p', formula.id + ' · 定義域 [' + frame.domain.map(compact).join(', ') + ']'));
+    const input = Object.entries(frame.params).map(([key, value]) => key + '=' + compact(value));
+    if (input.length) lines.push(element('p', '入力 ' + input.join(' ／ ')));
     for (const [name, value] of Object.entries(frame.effective)) {
       const difference = flags.find(({key}) => key === 'effective');
       const before = difference?.before[name];
       lines.push(element('p', name + ' = ' + compact(value) + (before === undefined ? '' : '　Δ ' + compact(difference.after[name] - before))));
     }
-    const cause = dependencies(formula).slice(0, 4).map(([a, b]) => a + ' → ' + b).join(' ／ ');
+    const cause = dependencies(formula, frame).slice(0, 4).map(([a, b]) => a + ' → ' + b).join(' ／ ');
     if (cause) lines.push(element('p', cause));
     lines.push(element('small', formula.provenance));
+  }
+  if (density === 'research') {
+    const points = evaluateFormula(formula, timeOfWork(), ui.work, getEdit(formula.id)).elements[0].points;
+    if (points.length) lines.push(element('p', '最初の描画座標 (' + points[0].map(compact).join(', ') + ')'));
+    lines.push(element('p', 'A/Bの差分 ' + (flags.map(({key}) => labels[key]).join('、') || 'なし')));
+    lines.push(element('small', '出典 ' + (formula.source ?? '工房のオリジナルモデル')));
   }
   body.replaceChildren(...lines);
   if (mode === 'lens' || mode === 'follow') {
@@ -449,9 +487,15 @@ function renderWindow() {
     const bounds = paths[0].getBBox();
     if (mode === 'lens') {
       const lens = $('window-lens');
-      lens.setAttribute('viewBox', [bounds.x - 8, bounds.y - 8, bounds.width + 16, bounds.height + 16].join(' '));
+      const magnify = Number($('lens-magnify').value);
+      const distortion = Number($('lens-distortion').value);
+      const w = (bounds.width + 16) / magnify, h = (bounds.height + 16) / magnify;
+      lens.setAttribute('viewBox', [bounds.x + (bounds.width - w) / 2, bounds.y + (bounds.height - h) / 2, w, h].join(' '));
+      lens.setAttribute('preserveAspectRatio', 'none');
+      lens.style.transform = 'scaleX(' + distortion + ')';
       lens.replaceChildren(...paths.map((path) => svg('path', {d: path.getAttribute('d'), stroke: '#9f412b', fill: 'none', 'stroke-width': 2})));
-    } else if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    }
+    if (window.dataset.follows === 'true') {
       const [left, top, width, height] = $('stage').getAttribute('viewBox').split(' ').map(Number);
       const x = 100 * (bounds.x + bounds.width - left) / width;
       const y = 100 * (bounds.y + bounds.height - top) / height;
@@ -469,6 +513,101 @@ function differences() {
     case 'edit': return [ui.time, ui.time, emptyEdit, ui.edits];
     default: return [0, ui.time, ui.edits, ui.edits];
   }
+}
+
+function renderStreamStamp() {
+  const reference = streams.analysisTime === null ? '計算待ち' : second(streams.analysisTime);
+  $('stream-status').textContent = '描画 ' + second(streams.drawTime) + ' ／ 解析 ' + reference
+    + ' ／ 作業世代 ' + streams.epoch;
+  $('stream-status').dataset.draw = streams.drawTime;
+  $('stream-status').dataset.analysis = streams.analysisTime ?? '';
+  $('stream-status').dataset.model = ui.journal.model;
+  $('stream-status').dataset.serial = comparisonStamp?.serial ?? '';
+}
+
+function renderCause() {
+  const target = $('cause-graph');
+  if (!$('cause-panel').open) return;
+  if (!selected()) { target.textContent = '作品か式一覧で数式を選んでください。'; return; }
+  const state = $('cause-state').value;
+  const [a, b, before, after, condition = ui.category] = differences();
+  let t = ui.time, edit = getEdit(ui.selection), formula = inCondition(selected()), source = '現在';
+  if (state === 'original') { edit = emptyEdit; formula = selected(); source = '原版'; }
+  if (state === 'before' || state === 'after') {
+    t = state === 'before' ? a : b;
+    edit = (state === 'before' ? before : after)[ui.selection];
+    formula = inCondition(selected(), condition);
+    source = (state === 'before' ? 'A' : 'B') + (ui.replay ? '・履歴 ' + (state === 'before' ? ui.replay.generationA : ui.replay.generationB) : '');
+  }
+  if (['camera', 'light'].includes(['before', 'after'].includes(state) ? condition : ui.category) && state !== 'original') t = 0;
+  const frame = evaluateFormula(formula, t, ui.work, edit, false);
+  const edges = dependencies(formula, frame);
+  const altered = new Set();
+  for (const {key, before, after} of (ui.compareRecords.get(formula.id) ?? [])) {
+    if (key === 'coefficients' || key === 'effective') {
+      for (const variable of Object.keys(after)) {
+        if (Math.abs(after[variable] - before[variable]) > 1e-8) altered.add(variable);
+      }
+    }
+    if (key === 'time') { altered.add('t'); altered.add('phase'); }
+    if (key === 'local') altered.add('局所変換');
+    if (key === 'parent') altered.add('親変換');
+    if (key === 'shape') altered.add('局所形状');
+    if (key === 'coordinates') altered.add('描画座標');
+    if (key === 'visibility') altered.add('表示状態');
+  }
+  const graph = element('div', '', {class: 'cause-grid'});
+  for (const [from, to] of edges) {
+    const edge = element('div', '', {class: 'cause-edge', 'data-from': from, 'data-to': to,
+      'data-changed': String(state !== 'original' && altered.has(from) && altered.has(to))});
+    edge.append(element('span', from), element('span', '→'), element('span', to));
+    graph.append(edge);
+  }
+  target.replaceChildren(element('p', formula.name + ' · ' + source + ' · ' + second(frame.t), {class: 'hint'}),
+    element('p', '矢印は参照関係、着色は両端の値または形状に観測された差です。', {class: 'hint'}), graph);
+}
+
+const heatColors = {expression: '#a73748', effective: '#a45911', coordinates: '#043cca', impact: '#6840a0', visibility: '#00796c'};
+function updateHeat(sceneChanged = false) {
+  const kind = $('heat-mode').value;
+  heatMarks = new Map();
+  const parts = new Set();
+  if (kind === 'impact') for (const [id, fields] of ui.compareRecords) {
+    if (fields.some((field) => field.key === 'coordinates')) parts.add(formulas.get(id)?.partId);
+  }
+  for (const formula of kind === 'impact' ? ui.work.formulas : []) {
+    if (parts.has(formula.partId)) heatMarks.set(formula.id, {category: kind, color: heatColors[kind], opacity: .72});
+  }
+  if (Object.hasOwn(heatColors, kind) && kind !== 'impact') {
+    for (const [id, fields] of ui.compareRecords) {
+      const match = fields.find(({key}) => kind === key);
+      if (match) heatMarks.set(id, {category: kind, color: heatColors[kind], opacity: kind === 'coordinates'
+        ? .30 + .70 * Math.min(1, match.after.maxDisplacement / 100) : .82});
+    }
+  }
+  $('stage').parentElement.dataset.sceneHeat = kind === 'scene' && sceneChanged ? 'active' : '';
+  $('heat-legend').textContent = kind === 'off' ? '' : kind === 'scene'
+    ? (sceneChanged ? '紫枠　カメラ・色彩・照明の変化' : '選択区間の画面側の変化なし')
+    : kind === 'coordinates' ? '青　共通パラメーターの描画座標差。100作品座標単位で濃さが上限。'
+    : (heatMarks.size + ' 式　同じ分類色で表示。量の大小を表す色ではありません。');
+  if (kind !== 'off' || ui.wasHeat) renderStage();
+  ui.wasHeat = kind !== 'off';
+}
+
+function probeInterval() {
+  const [a, b, before, after, condition = ui.category] = differences();
+  const info = $('interval-result');
+  if (before !== after || a === b) { info.textContent = '同じ編集世代の異なる時刻を選択してください。'; return; }
+  const endpoints = compareFrames(a, b, before, after, condition, false);
+  const interior = new Set();
+  for (let index = 1; index < 16; index++) {
+    const t = a + (b - a) * index / 16;
+    for (const id of compareFrames(a, t, before, after, condition, false).keys()) {
+      if (!endpoints.has(id)) interior.add(id);
+    }
+  }
+  info.replaceChildren(element('p', '区間を16等分して確認。両端に差がなく区間内で変化した式 ' + interior.size + ' 件。'));
+  for (const id of [...interior].slice(0, 18)) info.append(action(formulas.get(id).name, 'select', {'data-id': id}));
 }
 
 function differenceValue(value) {
@@ -494,9 +633,12 @@ function numericDelta(before, after) {
 }
 
 function refreshComparison(force = false) {
+  const stamp = streams.issue(ui.time, ui.journal.model);
   const [a, b, before, after, condition = ui.category] = differences();
+  const selectedOnly = ui.playing && formulas.size >= 1000 && !['coordinates', 'impact'].includes($('heat-mode').value);
+  let records;
   try {
-    ui.compareRecords = compareFrames(a, b, before, after, condition);
+    records = compareFrames(a, b, before, after, condition, selectedOnly ? ui.selection : true);
   } catch (error) {
     ui.compareRecords = new Map();
     $('diff-summary').textContent = '比較を停止しました。' + error.message;
@@ -504,6 +646,9 @@ function refreshComparison(force = false) {
     updateInspector();
     return;
   }
+  if (!streams.accept(stamp, ui.journal.model)) return;
+  ui.compareRecords = records;
+  comparisonStamp = stamp;
   const camA = camera(a, condition);
   const camB = camera(b, condition);
   const camChanged = Math.abs(camA[0] - camB[0]) > 1e-8;
@@ -512,11 +657,18 @@ function refreshComparison(force = false) {
   $('diff-summary').textContent = second(a) + ' → ' + second(b) + '　変化 ' + ui.compareRecords.size
     + ' 件 / 変化なし ' + (formulas.size - ui.compareRecords.size) + ' 件'
     + '　式・入力・定義域 ' + inputs + ' 件 / 描画座標に波及 ' + affected + ' 件'
+    + (selectedOnly ? '（再生中は選択式の座標を比較、停止時に全件）' : '')
     + (camChanged ? '　カメラ Δx = ' + compact(camB[0] - camA[0]) : '')
     + (condition === 'light' && Math.abs(lightLevel(a) - lightLevel(b)) > 1e-8 ? '　照明演出 Δ = ' + compact(lightLevel(b) - lightLevel(a)) : '')
-    + (ui.replay ? '　履歴 ' + ui.journal.model + ' ／ ' + ui.replay.generationA + ' → ' + ui.replay.generationB : '');
+    + (ui.replay ? '　履歴 ' + ui.journal.model.split(':').at(-1).slice(0, 12) + ' ／ ' + ui.replay.generationA + ' → ' + ui.replay.generationB : '');
   updateInspector();
-  if (!selected()) renderWindow();
+  renderWindow();
+  renderStreamStamp();
+  if (ui.mode === 'motion') {
+    renderCause();
+    updateHeat(camChanged || (condition === 'light' && Math.abs(lightLevel(a) - lightLevel(b)) > 1e-8)
+      || [...ui.compareRecords.values()].some((changes) => changes.some(({key}) => key === 'style')));
+  }
   if (ui.mode !== 'view') updateTreeCounts();
   if ($('filter').value === 'changed' && (force || !ui.playing)) renderList();
   if (ui.mode !== 'motion') return;
@@ -624,9 +776,14 @@ function setTime(t, record = false) {
   $('clock').textContent = second(ui.time) + ' / ' + second(ui.work.duration);
   for (const marker of document.querySelectorAll('.playhead')) marker.style.left = ui.time * 100 / ui.work.duration + '%';
   if (record) addHistory(ui.previous, ui.time);
-  if (!ui.playing || ui.work.formulas.length < 1000 || Math.abs(ui.time - (ui.lastAnalysisTime ?? -1)) >= .14) {
+  const rate = streamRates[$('stream-mode').value];
+  const now = performance.now();
+  if (!ui.playing || now - lastAnalysisWall + 1 >= 1000 / rate.analyze) {
     refreshComparison();
-    ui.lastAnalysisTime = ui.time;
+    lastAnalysisWall = now;
+  } else if (rate.focus && selected()) {
+    updateInspector();
+    renderWindow();
   }
   return true;
 }
@@ -638,13 +795,13 @@ function playFrame(ms) {
     ui.sampleIndex = 0;
     ui.trackClock = ui.time;
   }
-  // A fixed-rate clock with 1 ms margin for common display-clock quantization.
-  const index = Math.floor(((ms - ui.lastFrame + 1) / 1000) / frameSize);
+  const step = 1 / streamRates[$('stream-mode').value].draw;
+  const index = Math.floor(((ms - ui.lastFrame + 1) / 1000) / step);
   if (index === ui.sampleIndex) {
     ui.pendingFrame = requestAnimationFrame(playFrame);
     return;
   }
-  const elapsed = (index - ui.sampleIndex) * frameSize * Number($('speed').value);
+  const elapsed = (index - ui.sampleIndex) * step * Number($('speed').value);
   ui.sampleIndex = index;
   const end = ui.work.duration;
   const next = ui.time + elapsed;
@@ -662,13 +819,15 @@ function playFrame(ms) {
 }
 
 function pause(record = true) {
-  if (ui.playing && record) addHistory(ui.trackClock, ui.time);
+  const active = ui.playing;
+  if (active && record) addHistory(ui.trackClock, ui.time);
   ui.playing = false;
   if (ui.pendingFrame !== null) cancelAnimationFrame(ui.pendingFrame);
   ui.pendingFrame = null;
   ui.lastFrame = 0;
   $('play').disabled = false;
   $('pause').disabled = true;
+  if (active && record) refreshComparison(true);
 }
 
 function start() {
@@ -687,9 +846,9 @@ function setMode(mode) {
   const stageOnly = ['view', 'build', 'compare', 'guide'].includes(mode);
   mobile.hidden = stageOnly;
   if (stageOnly) setPanel('stage');
-  if (mode === 'view') { ui.graph = false; $('assembly-space').value = 'scene'; ui.view = null; setPanel('stage'); }
+  if (mode === 'view') { ui.graph = false; $('assembly-space').value = 'scene'; setPanel('stage'); }
   if (mode === 'graph') ui.graph = true;
-  if (mode === 'build') { pause(); ui.graph = false; $('assembly-space').value = 'scene'; ui.view = null; updateBuild(); }
+  if (mode === 'build') { pause(); ui.graph = false; $('assembly-space').value = 'scene'; updateBuild(); }
   $('build-panel').hidden = mode !== 'build';
   $('guide-panel').hidden = mode !== 'guide';
   for (const button of $('modes').querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.mode === mode);
@@ -718,14 +877,21 @@ function renderBuild() {
   const position = Number($('build-position').value);
   const step = buildSteps[position - 1];
   $('build-counter').value = position + ' / ' + buildSteps.length;
-  $('build-note').textContent = (step ? '追加　' + (kinds[step.name] ?? step.name) : '描画前') + '　／　' +
-    ($('build-order').value === 'learn' ? '学習用の追加順。重なりは実描画順を維持します。' : '実際の描画順。単位の最初の要素で順序を決めます。');
-  if (ui.mode === 'build') renderStage();
+  const labels = {learn: '学習順・数式形式', curated: '演出順・地色と動作式を優先',
+    paint: ['formula', 'element'].includes($('build-unit').value) ? '元の描画順に沿う追加' : 'グループの描画初出順'};
+  const ranks = step?.paintRanks;
+  $('build-note').textContent = (step ? '追加　' + (kinds[step.name] ?? step.name) : '描画前') + ' ／ '
+    + labels[$('build-order').value] + (ranks ? ' ／ この単位の元描画番号 ' + ranks.slice(0, 8).join('・')
+      + (ranks.length > 8 ? '…（' + ranks.length + '要素）' : '') : '') + ' ／ 重なりは元の描画順';
+  if (ui.mode === 'build') { renderStage(); renderWindow(); }
 }
 
 function runBuild() {
-  if (Number($('build-position').value) >= buildSteps.length) { stopBuild(); return; }
-  $('build-position').stepUp();
+  const input = $('build-position');
+  const forward = $('build-direction').value === '1';
+  if (forward ? Number(input.value) >= buildSteps.length : Number(input.value) <= 0) { stopBuild(); return; }
+  if (forward) input.stepUp();
+  else input.stepDown();
   renderBuild();
   buildTimer = setTimeout(runBuild, 570 / Number($('build-speed').value));
 }
@@ -762,6 +928,11 @@ function changeWork(id) {
   ui.redo = workEdits.get(id)?.redo ?? [];
   ui.journal = workEdits.get(id)?.journal ?? new Journal(ui.work);
   ui.replay = null;
+  streams.reset();
+  lastAnalysisWall = -Infinity;
+  comparisonStamp = undefined;
+  heatMarks = new Map();
+  $('interval-result').replaceChildren();
   ui.compareRecords = new Map();
   formulas = new Map(ui.work.formulas.map((formula) => [formula.id, formula]));
   parts = new Map();
@@ -817,6 +988,9 @@ function replaceEdits(edits, label, undo = true, record = true) {
     if (ui.undo.length > 30) ui.undo.shift();
   }
   ui.replay = null;
+  streams.reset();
+  streams.drawTime = ui.time;
+  comparisonStamp = undefined;
   if (record) {
     const changes = compareFrames(ui.time, ui.time, before, edits, ui.category, false);
     ui.journal.append({kind: 'edit', before, after: edits, a: ui.time, b: ui.time, condition: ui.category, name: label,
@@ -839,7 +1013,8 @@ function editOne(id, patch, label) {
 
 function setCoefficient(key, number) {
   const formula = selected();
-  const matching = $('edit-part').checked ? parts.get(formula.partId).filter((item) => Object.hasOwn(item.params, key)) : [formula];
+  const scope = ui.work.sharedParameterScope === 'artwork' ? ui.work.formulas : parts.get(formula.partId);
+  const matching = $('edit-part').checked ? scope.filter((item) => Object.hasOwn(item.params, key)) : [formula];
   const affected = matching.filter((item) => (getEdit(item.id).params?.[key] ?? item.params[key]) !== number);
   if (!affected.length) return;
   const changes = {...ui.edits};
@@ -854,6 +1029,12 @@ function applyAction(button) {
   const id = button.dataset.id;
   const formula = selected();
   switch (button.dataset.action) {
+    case 'open-feature': {
+      $('artwork').value = id;
+      changeWork(id);
+      selectWorkshop('art');
+      break;
+    }
     case 'select': selectFormula(id); break;
     case 'hit': selectFormula(id, true); break;
     case 'part-filter': ui.group = id; ui.page = 0; renderList(); break;
@@ -905,7 +1086,7 @@ function applyAction(button) {
       download(ui.work.id + '-formula-settings.json', JSON.stringify({schemaVersion: 1, artworkId: ui.work.id, edits: ui.edits}, null, 2));
       break;
     case 'open-settings': $('settings-file').click(); break;
-    case 'save-history': download(ui.work.id + '-formula-history-v2.json', JSON.stringify(ui.journal.data())); break;
+    case 'save-history': download(ui.work.id + '-formula-history-v3.json', JSON.stringify(ui.journal.data())); break;
     case 'open-history': $('history-file').click(); break;
     case 'history-compare': {
       ui.replay = ui.journal.resolve(id);
@@ -975,7 +1156,7 @@ document.addEventListener('change', async (event) => {
       ui.journal = history;
       ui.undo = [];
       ui.redo = [];
-      renderInspector(); renderHistory();
+      renderInspector(); renderHistory(); refreshComparison(true);
       notify('履歴のモデル世代と状態を読み込みました。');
     } catch (error) { notify(error.message); }
   }
@@ -990,6 +1171,26 @@ const controls = element('optgroup', '', {label: '合成対照・性能研究'})
 controls.append(...syntheticCounts.map((count) => element('option', count.toLocaleString('ja-JP') + ' 数式', {value: 'synthetic-' + count})));
 picker.append(controls);
 picker.addEventListener('change', () => changeWork(picker.value));
+$('featured-works').append(...originalWorks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
+function selectWorkshop(name) {
+  for (const button of document.querySelectorAll('[data-workshop]')) button.setAttribute('aria-pressed', button.dataset.workshop === name);
+  setMode(name === 'art' ? 'view' : name === 'analysis' ? 'analysis' : 'motion');
+  if (name === 'effects') {
+    $('render-controls').open = true;
+    $('window-controls').open = true;
+    if ($('window-mode').value === 'off') $('window-mode').value = 'scouter';
+    renderWindow();
+  }
+}
+document.querySelector('.workshops').addEventListener('click', (event) => {
+  const control = event.target.closest('[data-workshop]');
+  if (control) selectWorkshop(control.dataset.workshop);
+});
+document.querySelector('.portal-utilities').addEventListener('click', (event) => {
+  const entrance = event.target.dataset.entrance;
+  if (entrance === 'lab') selectWorkshop('effects');
+  else if (entrance) setMode(entrance);
+});
 $('modes').addEventListener('click', (event) => { if (event.target.dataset.mode) setMode(event.target.dataset.mode); });
 mobile.addEventListener('click', (event) => { if (event.target.dataset.panel) setPanel(event.target.dataset.panel); });
 $('help-toggle').addEventListener('click', () => {
@@ -1028,12 +1229,15 @@ $('build-next').addEventListener('click', () => { stopBuild(); $('build-position
 $('build-back').addEventListener('click', () => { stopBuild(); $('build-position').stepDown(); renderBuild(); });
 $('build-dual').addEventListener('change', renderBuild);
 $('build-play').addEventListener('click', () => {
-  if (Number($('build-position').value) >= buildSteps.length) $('build-position').value = 0;
+  const input = $('build-position');
+  if ($('build-direction').value === '1' && Number(input.value) >= buildSteps.length) input.value = 0;
+  if ($('build-direction').value === '-1' && Number(input.value) <= 0) input.value = buildSteps.length;
   $('build-play').disabled = true;
   runBuild();
 });
 $('build-stop').addEventListener('click', stopBuild);
-for (const id of ['window-mode', 'window-corner', 'window-content', 'window-density', 'window-width', 'window-size', 'window-opacity']) {
+for (const id of ['window-mode', 'window-corner', 'window-content', 'window-density', 'window-width', 'window-size', 'window-opacity',
+  'lens-anchor', 'lens-magnify', 'lens-distortion']) {
   $(id).addEventListener('input', renderWindow);
 }
 $('play').addEventListener('click', start);
@@ -1046,8 +1250,20 @@ $('motion-case').addEventListener('change', () => {
   pause();
   ui.category = $('motion-case').value;
   ui.replay = null;
+  streams.reset(); comparisonStamp = undefined;
   renderStage(); refreshComparison(true); renderList(); renderTree(); renderTracks(); renderHistory();
 });
+$('renderer').addEventListener('change', renderStage);
+$('stream-mode').addEventListener('change', () => { pause(); refreshComparison(true); });
+$('toggle-effect').addEventListener('click', () => {
+  effectEnabled = !effectEnabled;
+  $('toggle-effect').setAttribute('aria-pressed', effectEnabled);
+  renderStage();
+});
+$('cause-state').addEventListener('change', renderCause);
+$('cause-panel').addEventListener('toggle', renderCause);
+$('heat-mode').addEventListener('change', () => refreshComparison(true));
+$('interval-probe').addEventListener('click', probeInterval);
 for (const id of ['compare-mode', 'time-a', 'time-b', 'include-fixed']) $(id).addEventListener('change', () => {
   if (id !== 'include-fixed') ui.replay = null;
   refreshComparison(true);
@@ -1058,5 +1274,5 @@ for (const [button, input] of [['set-a', 'time-a'], ['set-b', 'time-b']]) $(butt
   $('compare-mode').value = 'ab';
   refreshComparison(true);
 });
-if (document.documentElement.dataset.revision) $('edition').textContent = '第2次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 設定 v1／履歴 v2';
+if (document.documentElement.dataset.revision) $('edition').textContent = '第3次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 設定 v1／履歴 v3';
 changeWork(works[0].id);

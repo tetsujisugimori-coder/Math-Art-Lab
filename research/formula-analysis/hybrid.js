@@ -1,0 +1,118 @@
+const vertex = '#version 300 es\nout vec2 uv;\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}';
+const fragment = '#version 300 es\nprecision mediump float;\nin vec2 uv;\nuniform sampler2D image;\nout vec4 color;\nvoid main(){color=texture(image,uv);}';
+
+function compositor(canvas) {
+  const gl = canvas.getContext('webgl2', {alpha: true, premultipliedAlpha: false});
+  if (!gl) return null;
+  const program = gl.createProgram();
+  for (const [kind, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(kind);
+    gl.shaderSource(shader, code);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return null;
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return (bitmap) => {
+    if (gl.isContextLost()) return false;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(program);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return gl.getError() === gl.NO_ERROR;
+  };
+}
+
+export function createHybrid(stage) {
+  const makeLayer = () => {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'hybrid-layer';
+    canvas.hidden = true;
+    canvas.setAttribute('aria-hidden', 'true');
+    stage.before(canvas);
+    return canvas;
+  };
+  const canvas = makeLayer();
+  const target = makeLayer();
+  const context = canvas.getContext('2d');
+  let gpu;
+  let paths = new WeakMap();
+  let last;
+
+  function resize(item, width, height) {
+    if (item.width !== width) item.width = width;
+    if (item.height !== height) item.height = height;
+  }
+
+  function paint(kind, view, nodes) {
+    last = {kind, view, nodes};
+    if (kind === 'svg' || !context || typeof Path2D === 'undefined') {
+      canvas.hidden = target.hidden = true;
+      return 'svg';
+    }
+    const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
+    const width = Math.max(1, Math.round(stage.clientWidth * ratio));
+    const height = Math.max(1, Math.round(stage.clientHeight * ratio));
+    for (const layer of [canvas, target]) {
+      layer.style.width = stage.clientWidth + 'px';
+      layer.style.height = stage.clientHeight + 'px';
+    }
+    resize(canvas, width, height);
+    const [x, y, w, h] = view;
+    const scale = Math.min(width / w, height / h);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.setTransform(scale, 0, 0, scale, (width - scale * w) / 2 - scale * x, (height - scale * h) / 2 - scale * y);
+    context.lineJoin = context.lineCap = 'round';
+    for (const node of nodes) {
+      const d = node.getAttribute('d');
+      let cached = paths.get(node);
+      if (cached?.d !== d) { cached = {d, path: new Path2D(d)}; paths.set(node, cached); }
+      context.globalAlpha = Number(node.getAttribute('opacity') ?? 1);
+      const fill = node.getAttribute('fill');
+      const stroke = node.getAttribute('stroke');
+      if (fill && fill !== 'none') { context.fillStyle = fill; context.fill(cached.path); }
+      if (stroke && stroke !== 'none') {
+        context.strokeStyle = stroke;
+        context.lineWidth = Number(node.getAttribute('stroke-width'));
+        context.stroke(cached.path);
+      }
+    }
+    let accelerated = false;
+    if (kind === 'webgl') {
+      try {
+        resize(target, width, height);
+        gpu ??= compositor(target);
+        accelerated = gpu?.(canvas) === true;
+      } catch {
+        accelerated = false;
+      }
+    }
+    target.hidden = !accelerated;
+    canvas.hidden = accelerated;
+    return accelerated ? 'webgl-svg' : 'canvas-svg';
+  }
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
+    if (last && last.kind !== 'svg') stage.dataset.renderer = paint(last.kind, last.view, last.nodes);
+  }).observe(stage);
+  target.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    if (last) stage.dataset.renderer = paint(last.kind, last.view, last.nodes);
+  });
+  target.addEventListener('webglcontextrestored', () => {
+    gpu = undefined;
+    if (last) stage.dataset.renderer = paint(last.kind, last.view, last.nodes);
+  });
+  return {paint, reset: () => { paths = new WeakMap(); last = undefined; }};
+}

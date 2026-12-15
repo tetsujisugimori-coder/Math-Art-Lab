@@ -1,4 +1,5 @@
 import {evaluateFormula} from './engine.js';
+import {createHybrid} from './hybrid.js';
 
 const namespace = 'http://www.w3.org/2000/svg';
 const colors = ['#577267', '#925d41', '#4e687c', '#6e743f', '#7f5e79'];
@@ -65,10 +66,11 @@ const distance = (p, a, b) => {
   return (p[0] - a[0] - u * dx) ** 2 + (p[1] - a[1] - u * dy) ** 2;
 };
 
-export function createStage(stage, onSelect) {
+export function createStage(stage, onSelect, {hybrid = false} = {}) {
   const grid = svg('g', {'aria-hidden': 'true', 'pointer-events': 'none'});
   const drawing = svg('g', {'aria-hidden': 'true'});
   const overlays = svg('g', {'aria-hidden': 'true', 'pointer-events': 'none'});
+  const surface = hybrid ? createHybrid(stage) : null;
   stage.append(grid, drawing, overlays);
   let nodes = new Map();
   let cache = new Map();
@@ -77,6 +79,7 @@ export function createStage(stage, onSelect) {
   let visible = [];
 
   function reset(work) {
+    surface?.reset();
     nodes = new Map();
     cache = new Map();
     visible = [];
@@ -92,7 +95,7 @@ export function createStage(stage, onSelect) {
   }
 
   function render(work, {t, edits, graph, raw, selection, pins, solo, overlay, count, unit, view, dim, forceAll = false,
-    assembly = null, cull = false}) {
+    assembly = null, cull = false, renderer = 'svg', heat = null}) {
     // Prepare a complete frame before changing SVG, so an invalid frame leaves the previous image intact.
     const updates = new Map();
     for (const formula of work.formulas) {
@@ -122,6 +125,7 @@ export function createStage(stage, onSelect) {
     selectionKey = appearance;
     visible = [];
     const highlighted = [];
+    const raster = [];
     work.formulas.forEach((formula, index) => {
       const updated = updates.has(formula.id);
       if (updated) cache.set(formula.id, updates.get(formula.id));
@@ -146,14 +150,26 @@ export function createStage(stage, onSelect) {
             });
           }
         }
+        const mark = heat?.get(formula.id);
+        if (!on && mark?.category === 'visibility' && !frame.visible && withinView(element.screenExtent, view, 4)) {
+          highlighted.push(svg('path', {'data-heat': 'visibility', d: pathData(raw ? element.rawPoints : element.points, element.closed),
+            fill: 'none', stroke: mark.color, 'stroke-dasharray': '4 3', 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke'}));
+        }
         if (on) {
+          if (surface && renderer !== 'svg' && !graph) raster.push(node);
           const points = raw ? element.rawPoints : element.points;
           if (formula.kind !== 'manual') visible.push({formula, node, element, points});
+          if (mark && formula.kind !== 'manual') highlighted.push(svg('path', {'data-heat': mark.category, d: node.getAttribute('d'),
+            fill: 'none', stroke: mark.color, 'stroke-opacity': mark.opacity, 'stroke-width': 3.2, 'vector-effect': 'non-scaling-stroke'}));
           if (selected || assembly?.focused.has(element.id)) highlighted.push(svg('path', {d: node.getAttribute('d'), fill: 'none', stroke: '#9a3d26',
             'stroke-width': 2.2, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round'}));
         }
       });
     });
+    const activeRenderer = surface?.paint(graph ? 'svg' : renderer, view, raster) ?? 'svg';
+    stage.dataset.renderer = activeRenderer;
+    const layer = activeRenderer !== 'svg' ? '0' : '1';
+    if (drawing.getAttribute('opacity') !== layer) drawing.setAttribute('opacity', layer);
     overlays.replaceChildren(...highlighted);
   }
 
