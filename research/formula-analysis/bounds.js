@@ -53,7 +53,15 @@ export function bound(expression, variables) {
       return enclosure(product(a, [1 / b[1], 1 / b[0]]));
     }
     case '^': {
+      const base = terms[0];
       const exp = terms[1];
+      // A positive literal raised to a bounded real exponent is monotone in that exponent.
+      if (typeof base === 'number' && Number.isFinite(base) && base > 0) {
+        if (!b.every(Number.isFinite) || b[0] > b[1] || magnitude(b) > 128) {
+          throw new RangeError('連続区間で証明できる指数の範囲を超えています。');
+        }
+        return enclosure(extrema(b.map((exponent) => base ** exponent)));
+      }
       if (!Number.isInteger(exp) || exp < 0 || exp > 128) throw new RangeError('連続区間で証明できる指数の範囲を超えています。');
       const values = a.map((x) => x ** exp);
       if (exp > 0 && exp % 2 === 0 && a[0] <= 0 && a[1] >= 0) values.push(0);

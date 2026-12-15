@@ -20,7 +20,7 @@
   </header>
   <aside id="help" hidden>
     <p>左の曲線名、または作品の曲線から数式を選べます。重なりがあれば候補が開きます。作品上で選びづらい曲線は一覧を使えます。</p>
-    <p>下の時刻を動かすと、描画・実効値・差分が同期します。動作解析で比較時刻を選び、時間による変化と編集による変化を観察できます。</p>
+    <p>動作解析で比較時刻を選べます。分離再生では描画を先に更新し、差分の比較時刻と確定状態を別に表示します。</p>
     <p>観察座標は原作と同じ右向き x・下向き y です。編集データはこの画面で保持し、設定JSONで保存できます。</p>
   </aside>
   <main>
@@ -38,6 +38,17 @@
         <button type="button" data-entrance="lab">描画技術を比較</button>
       </nav>
     </section>
+    <details id="research-panel" class="panel research-panel">
+      <summary>技術研究・合成対照</summary>
+      <div class="control-line">
+        <label>合成式の件数 <select id="research-count"></select></label>
+        <button id="open-synthetic" type="button">合成対照を表示</button>
+        <button id="exit-synthetic" type="button" hidden>作品に戻る</button>
+        <button id="worker-probe" type="button">Worker応答順を試験</button>
+      </div>
+      <p class="hint">Worker試験は合成曲線9点を転送し、遅延・重複応答の採否を確認します。</p>
+      <output id="worker-status" aria-live="polite"></output>
+    </details>
     <div class="modebar">
       <nav aria-label="観察モード" id="modes">
         <button type="button" data-mode="view" aria-pressed="false">完成画</button>
@@ -138,6 +149,21 @@
             <label><input type="checkbox" id="build-dual"> 一手前と並べる</label>
           </div>
           <p id="build-note" class="hint"></p>
+          <details id="timeline-edit">
+            <summary>追加順と待ち時間を編集</summary>
+            <div class="control-line">
+              <label>段階 <select id="timeline-step"></select></label>
+              <button id="timeline-up" type="button">先へ</button><button id="timeline-down" type="button">後へ</button>
+              <label>待ち時間の倍率 <input id="timeline-hold" type="number" value="1" min=".15" max="8" step=".05"></label>
+            </div>
+            <div class="control-line">
+              <button id="timeline-reset" type="button">基準順に戻す</button>
+              <button id="timeline-save" type="button">制作順を保存</button>
+              <button id="timeline-open" type="button">制作順を読込</button>
+              <input id="timeline-file" type="file" accept=".json,application/json" hidden>
+              <label><input id="timeline-original" type="checkbox"> 同じ位置の基準順と並べる</label>
+            </div>
+          </details>
         </section>
         <section id="comparison-panel" class="panel build-panel" hidden aria-labelledby="comparison-title">
           <div class="panel-heading"><h3 id="comparison-title">別の作品と同時刻を観る</h3><label id="comparison-picker">右側の作品 <select id="comparison-work"></select></label></div>

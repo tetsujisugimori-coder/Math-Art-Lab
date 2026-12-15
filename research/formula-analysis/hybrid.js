@@ -45,6 +45,8 @@ export function createHybrid(stage) {
   const canvas = makeLayer();
   const target = makeLayer();
   const context = canvas.getContext('2d');
+  const scratch = document.createElement('canvas');
+  const group = scratch.getContext('2d');
   let gpu;
   let paths = new WeakMap();
   let last;
@@ -52,6 +54,15 @@ export function createHybrid(stage) {
   function resize(item, width, height) {
     if (item.width !== width) item.width = width;
     if (item.height !== height) item.height = height;
+  }
+
+  function drawPath(layer, path, fill, stroke, width) {
+    if (fill && fill !== 'none') { layer.fillStyle = fill; layer.fill(path); }
+    if (stroke && stroke !== 'none' && width > 0) {
+      layer.strokeStyle = stroke;
+      layer.lineWidth = width;
+      layer.stroke(path);
+    }
   }
 
   function paint(kind, view, nodes) {
@@ -72,20 +83,42 @@ export function createHybrid(stage) {
     const scale = Math.min(width / w, height / h);
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, width, height);
-    context.setTransform(scale, 0, 0, scale, (width - scale * w) / 2 - scale * x, (height - scale * h) / 2 - scale * y);
+    const offsetX = (width - scale * w) / 2 - scale * x;
+    const offsetY = (height - scale * h) / 2 - scale * y;
+    context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
     context.lineJoin = context.lineCap = 'round';
     for (const node of nodes) {
       const d = node.getAttribute('d');
       let cached = paths.get(node);
       if (cached?.d !== d) { cached = {d, path: new Path2D(d)}; paths.set(node, cached); }
-      context.globalAlpha = Number(node.getAttribute('opacity') ?? 1);
+      const opacity = Number(node.getAttribute('opacity') ?? 1);
+      if (opacity <= 0 || !d) continue;
       const fill = node.getAttribute('fill');
       const stroke = node.getAttribute('stroke');
-      if (fill && fill !== 'none') { context.fillStyle = fill; context.fill(cached.path); }
-      if (stroke && stroke !== 'none') {
-        context.strokeStyle = stroke;
-        context.lineWidth = Number(node.getAttribute('stroke-width'));
-        context.stroke(cached.path);
+      const lineWidth = Number(node.getAttribute('stroke-width'));
+      if (opacity < 1 && fill !== 'none' && stroke !== 'none' && lineWidth > 0) {
+        if (!group) { canvas.hidden = target.hidden = true; return 'svg'; }
+        const bounds = node.getBBox();
+        const pad = lineWidth * scale / 2 + 2;
+        const left = Math.max(0, Math.floor(bounds.x * scale + offsetX - pad));
+        const top = Math.max(0, Math.floor(bounds.y * scale + offsetY - pad));
+        const right = Math.min(width, Math.ceil((bounds.x + bounds.width) * scale + offsetX + pad));
+        const bottom = Math.min(height, Math.ceil((bounds.y + bounds.height) * scale + offsetY + pad));
+        if (right <= left || bottom <= top) continue;
+        resize(scratch, right - left, bottom - top);
+        group.setTransform(1, 0, 0, 1, 0, 0);
+        group.clearRect(0, 0, scratch.width, scratch.height);
+        group.setTransform(scale, 0, 0, scale, offsetX - left, offsetY - top);
+        group.lineJoin = group.lineCap = 'round';
+        drawPath(group, cached.path, fill, stroke, lineWidth);
+        context.save();
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.globalAlpha = opacity;
+        context.drawImage(scratch, left, top);
+        context.restore();
+      } else {
+        context.globalAlpha = opacity;
+        drawPath(context, cached.path, fill, stroke, lineWidth);
       }
     }
     let accelerated = false;

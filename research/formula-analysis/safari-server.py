@@ -25,6 +25,8 @@ def run():
         "/": ("Formula-Analysis-Studio.html", "text/html"),
         "/guide": ("mobile-guide.html", "text/html"),
         "/edition.json": ("EDITION.json", "application/json"),
+        "/Art/twilight-catenary-0.png": ("Art/twilight-catenary-0.png", "image/png"),
+        "/Art/constant-width-moon-0.png": ("Art/constant-width-moon-0.png", "image/png"),
     }
     response = {url: ((root / filename).read_bytes(), content_type) for url, (filename, content_type) in pages.items()}
 
@@ -40,7 +42,7 @@ def run():
                 return
             contents, content_type = page
             self.send_response(200)
-            self.send_header("Content-Type", content_type + "; charset=utf-8")
+            self.send_header("Content-Type", content_type if content_type == "image/png" else content_type + "; charset=utf-8")
             self.send_header("Content-Length", str(len(contents)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")

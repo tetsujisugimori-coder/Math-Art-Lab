@@ -8,7 +8,7 @@ export function assemblySteps(work, unit, order) {
   const ranks = new Map(work.formulas.flatMap((formula) => formula.elements).map((item, index) => [item.id, index + 1]));
   const steps = new Map();
   function add(key, name, id, elements) {
-    if (!steps.has(key)) steps.set(key, {name, formula: id, elements: [], paintRanks: [], order});
+    if (!steps.has(key)) steps.set(key, {id: key, name, formula: id, elements: [], paintRanks: [], order});
     steps.get(key).elements.push(...elements);
     steps.get(key).paintRanks.push(...elements.map((elementId) => ranks.get(elementId)));
   }
@@ -24,7 +24,8 @@ export function assemblySteps(work, unit, order) {
 }
 
 export function assemblyFrame(steps, position, focus = true) {
-  return {key: position + ':' + focus, shown: new Set(steps.slice(0, position).flatMap((item) => item.elements)),
+  const placed = steps.slice(0, position).flatMap((item) => item.elements);
+  return {key: position + ':' + focus + ':' + placed.join(','), shown: new Set(placed),
     focused: new Set(focus && position < steps.length ? steps[position - 1]?.elements : [])};
 }
 

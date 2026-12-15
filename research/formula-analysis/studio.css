@@ -210,6 +210,12 @@ footer { color: var(--muted); font-size: .7rem; padding: 1rem 0 1.3rem; }
 #status { position: fixed; z-index: 8; right: .85rem; bottom: .75rem; max-width: min(27rem, 92vw); border-radius: 6px; color: #fff; background: var(--ink); padding: .65rem; font-size: .84rem; }
 #status:empty { display: none; }
 .mobile-panels { display: none; }
+.research-panel { margin-top: .65rem; padding: .65rem .9rem; }
+#forecast-result { border-left: 2px solid #789280; padding-left: .65rem; margin-top: .6rem; overflow-wrap: anywhere; }
+#timeline-edit { margin: .5rem 0; }
+#timeline-step { max-width: min(19rem, 72vw); }
+#timeline-hold { width: 5.5rem; }
+#cause-graph:not([data-freshness="settled"]) .cause-edge[data-changed="true"] { background: transparent; color: inherit; }
 @media (max-width: 1110px) {
   .workspace { grid-template-columns: minmax(175px, 205px) minmax(260px, 1fr) minmax(190px, 220px); gap: .65rem; }
 }
