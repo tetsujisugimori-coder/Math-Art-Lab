@@ -36,13 +36,14 @@ export function coordinateResearch() {
         spare = actual.buffer;
         report({status: maxError <= 1e-8 ? 'match' : 'mismatch', generation: stamp.model, evaluationTime: data.modelTime,
           drawingTime: request.drawingTime, presentationTime: request.presentationTime, coordinateCount: actual.length / 2,
-          computationMs: data.computationMs, roundTripMs: performance.now() - start, maxError, bytes: actual.byteLength});
+          computationMs: data.computationMs, roundTripMs: performance.now() - start, maxError, bytes: actual.byteLength,pixels:data.pixels});
       };
       worker.onerror = () => {
         if (worker === active) { cancel(); report({status: 'fallback', note: 'Workerを起動できません'}); }
       };
       report({status: 'pending'});
-      worker.postMessage({stamp, formula: request.formula, edit: request.edit, duration: request.duration, buffer: spare}, spare ? [spare] : []);
+      worker.postMessage({stamp, formula: request.formula, edit: request.edit, duration: request.duration, buffer: spare,
+        offscreen:request.offscreen,view:request.view}, spare ? [spare] : []);
       spare = undefined;
       timer = setTimeout(() => { cancel(); report({status: 'fallback', note: '応答の待ち時間を超過しました'}); }, 5000);
     } catch (error) {

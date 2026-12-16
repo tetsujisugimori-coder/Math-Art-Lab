@@ -17,7 +17,8 @@ const sources = new Set(['studio.js', 'stage.js', 'engine.js', 'works.js', 'synt
   'model-identity.js', 'original-works.js', 'hybrid.js', 'streams.js',
   'phase4-works.js', 'phase4-analysis.js', 'phase4-timeline.js', 'worker-diagnostics.js',
   'phase5-works.js', 'phase5-metrics.js', 'phase5-properties.js', 'phase5-cache.js', 'phase5-forecast.js',
-  'phase5-worker-client.js', 'phase5-coordinate-worker.js']);
+  'phase5-worker-client.js', 'phase5-coordinate-worker.js',
+  'phase6-works.js', 'phase6-proof.js', 'phase6-lod.js', 'phase6-observation.js', 'phase6-timing.js', 'phase6-raster.js']);
 const sourceModules = {
   name: 'studio-sources',
   setup(builder) {

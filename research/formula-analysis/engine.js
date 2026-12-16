@@ -1,4 +1,5 @@
 import {certifyEdit} from './bounds.js';
+import {measureStart,measureEnd} from './phase6-timing.js';
 
 export const EPSILON = 1e-8;
 export const identity = Object.freeze([1, 0, 0, 1, 0, 0]);
@@ -145,6 +146,7 @@ function geometryPoints(geometry, domain, variables) {
 }
 
 export function evaluateFormula(formula, t, work, edit = {}, includePoints = true) {
+  const evaluationStart = measureStart();
   const params = {...formula.params, ...edit.params};
   const variables = {...params, t, phase: t / work.duration, pi: Math.PI};
   const effective = {};
@@ -161,6 +163,7 @@ export function evaluateFormula(formula, t, work, edit = {}, includePoints = tru
   const visible = edit.hidden === undefined ? originalVisibility : !edit.hidden;
   const domain = edit.domain ?? frame.domain ?? formula.domain;
   const fullDomain = domain.every((n, i) => n === formula.domain[i]);
+  measureEnd('evaluation', evaluationStart);
   const elements = formula.elements.map((element) => {
     const geometry = edit.expression === undefined ? element.geometry : {...element.geometry, y: edit.expression};
     const style = {...element.style, ...frame.style, ...edit.style};
@@ -168,8 +171,12 @@ export function evaluateFormula(formula, t, work, edit = {}, includePoints = tru
     if (!elementLocal.every(Number.isFinite)) throw new RangeError('描画要素の変換が有限ではありません。');
     const common = {id: element.id, geometry, style, local: elementLocal, closed: Boolean(element.closed && (fullDomain || geometry.kind === 'area'))};
     if (!includePoints) return common;
+    const coordinateStart = measureStart();
     const rawPoints = geometryPoints(geometry, domain, variables);
+    measureEnd('coordinates', coordinateStart);
+    const transformStart = measureStart();
     const points = rawPoints.map((point) => applyMatrix(applyMatrix(applyMatrix(point, elementLocal), local), parent));
+    measureEnd('transform', transformStart);
     if (points.some((point) => point.some((value) => !Number.isFinite(value) || Math.abs(value) > 10000))) {
       throw new RangeError('描画範囲内の有限値を指定してください。');
     }

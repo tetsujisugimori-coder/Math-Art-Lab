@@ -80,11 +80,13 @@ export function measureDisplacement(a, b, divisions = 96) {
 }
 
 export function observeTime(work, formula, before = {}, after = {}, a, b, divisions = 64) {
-  if (JSON.stringify(before) !== JSON.stringify(after)) return {status: 'unobserved', reason: '編集状態が異なります'};
+  const unavailable=(reason)=>({status:'unobserved',reason,samples:0,cuts:[],changes:[],maximum:null,unknown:0,
+    tolerance:coordinateTolerance,unit:'作品座標単位'});
+  if (JSON.stringify(before) !== JSON.stringify(after)) return unavailable('編集状態が異なります');
   const min = Math.min(a, b), max = Math.max(a, b);
-  if (!(max > min)) return {status: 'unobserved', reason: '時間区間がありません'};
+  if (!(max > min)) return unavailable('時間区間がありません');
   if (!timeDependent(formula) && !syntaxVisits(before, (node) => timeNames.has(node))) {
-    return {status: 'fixed', samples: 0, cuts: [], reason: '式・変換・表示条件に時刻参照がない'};
+    return {...unavailable('式・変換・表示条件に時刻参照がない'),status:'fixed',maximum:0};
   }
   const cuts = cutPoints([formula, before], timeNames, (name) => name === 'phase' ? work.duration : 1)
     .filter((cut) => cut >= min && cut <= max);

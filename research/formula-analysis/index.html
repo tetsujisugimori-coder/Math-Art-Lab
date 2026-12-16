@@ -47,10 +47,12 @@
         <button id="exit-synthetic" type="button" hidden>作品に戻る</button>
         <button id="worker-probe" type="button">Worker応答順を試験</button>
         <button id="coordinate-worker-probe" type="button">作品座標をWorkerで照合</button>
+        <label><input id="offscreen-probe" type="checkbox"> OffscreenCanvasも比較</label>
       </div>
       <p class="hint">Worker試験は合成曲線9点を転送し、遅延・重複応答の採否を確認します。</p>
       <output id="worker-status" aria-live="polite"></output>
       <output id="coordinate-worker-status" aria-live="polite"></output>
+      <canvas id="offscreen-result" width="320" height="200" hidden aria-label="メインと比較したWorker描画"></canvas>
     </details>
     <div class="modebar">
       <nav aria-label="観察モード" id="modes">
@@ -119,6 +121,7 @@
           <summary>描画・解析の比較条件</summary>
           <div class="assembly-content">
             <label>描画 <select id="renderer"><option value="svg">SVG</option><option value="canvas">Canvas＋SVG</option><option value="webgl">WebGL合成＋SVG（試作）</option></select></label>
+            <label><input id="display-detail" type="checkbox"> 線の詳細度を調整（実験）</label>
             <label>更新 <select id="stream-mode"><option value="coupled">描画30／解析30 Hz</option><option value="split30">描画60／解析30 Hz</option><option value="split10">描画60／解析10 Hz</option><option value="focus" selected>描画60／解析10 Hz＋選択優先</option></select></label>
             <button id="toggle-effect" type="button" aria-pressed="false">照明を重ねる</button>
             <output id="renderer-status" class="hint"></output><output id="stream-status" class="hint"></output>
@@ -145,8 +148,10 @@
             <label id="property-direction-label" hidden>法線の角度 <input id="property-direction" type="range" min="0" max="360" step="1" value="90"></label>
             <button id="property-restore" type="button">この作品の編集を基準へ</button>
             <button id="property-export" type="button">観測・スカウター用JSONを保存</button>
+            <label><input id="property-legacy" type="checkbox"> 旧形式で保存</label>
           </div>
           <p id="property-context" class="hint"></p>
+          <details><summary>観測対象の式・係数・定義域</summary><pre id="property-formula"></pre></details>
           <svg id="property-diagram" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="数式から計算した観測図"></svg>
           <div id="property-results"></div>
         </details>
