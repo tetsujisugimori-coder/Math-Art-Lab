@@ -260,6 +260,12 @@ function trajectory(geometry, variables) {
   return {layout: geometry.kind, tracks: [at((u) => [geometry.kind === 'explicit' ? u : evaluate(geometry.x, scope), evaluate(geometry.y, scope)])]};
 }
 
+export function coordinateTracks(frame, element) {
+  const route = trajectory(element.geometry, frame.variables);
+  const transform = (point) => applyMatrix(applyMatrix(applyMatrix(point, element.local), frame.local), frame.parent);
+  return {layout: route.layout, at: route.tracks.map((track) => (u) => transform(track(u)))};
+}
+
 export function compareSampling(a, b) {
   function count(geometry, domain) {
     if (geometry.kind === 'bezier' || ['manual', 'polyline'].includes(geometry.kind)) {

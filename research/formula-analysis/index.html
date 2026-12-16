@@ -35,6 +35,7 @@
       </nav>
       <nav class="portal-utilities" aria-label="研究入口">
         <button type="button" data-entrance="build">制作を観る</button><button type="button" data-entrance="guide">数学を学ぶ</button>
+        <button type="button" data-entrance="properties">数学的性質を観測</button>
         <button type="button" data-entrance="lab">描画技術を比較</button>
       </nav>
     </section>
@@ -45,9 +46,11 @@
         <button id="open-synthetic" type="button">合成対照を表示</button>
         <button id="exit-synthetic" type="button" hidden>作品に戻る</button>
         <button id="worker-probe" type="button">Worker応答順を試験</button>
+        <button id="coordinate-worker-probe" type="button">作品座標をWorkerで照合</button>
       </div>
       <p class="hint">Worker試験は合成曲線9点を転送し、遅延・重複応答の採否を確認します。</p>
       <output id="worker-status" aria-live="polite"></output>
+      <output id="coordinate-worker-status" aria-live="polite"></output>
     </details>
     <div class="modebar">
       <nav aria-label="観察モード" id="modes">
@@ -136,6 +139,17 @@
             <label>不透明度 <input id="window-opacity" type="range" min=".55" max="1" step=".05" value=".95"></label>
           </div>
         </details>
+        <details id="property-panel" class="assembly">
+          <summary>数学的性質の観測</summary>
+          <div class="property-controls">
+            <label id="property-direction-label" hidden>法線の角度 <input id="property-direction" type="range" min="0" max="360" step="1" value="90"></label>
+            <button id="property-restore" type="button">この作品の編集を基準へ</button>
+            <button id="property-export" type="button">観測・スカウター用JSONを保存</button>
+          </div>
+          <p id="property-context" class="hint"></p>
+          <svg id="property-diagram" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="数式から計算した観測図"></svg>
+          <div id="property-results"></div>
+        </details>
         <section id="build-panel" class="panel build-panel" hidden aria-labelledby="build-title">
           <h3 id="build-title">数式が作品になるまで</h3>
           <div class="assembly-content">
@@ -145,6 +159,7 @@
             <label>速度 <select id="build-speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
             <button id="build-play" type="button">再生</button><button id="build-stop" type="button">停止</button>
             <button id="build-back" type="button">戻す</button><button id="build-next" type="button">進む</button>
+            <button id="build-properties" type="button">この段階の観測を開く</button>
             <label class="assembly-range">組立位置 <input id="build-position" type="range" min="0" value="0"><output id="build-counter"></output></label>
             <label><input type="checkbox" id="build-dual"> 一手前と並べる</label>
           </div>
@@ -155,6 +170,7 @@
               <label>段階 <select id="timeline-step"></select></label>
               <button id="timeline-up" type="button">先へ</button><button id="timeline-down" type="button">後へ</button>
               <label>待ち時間の倍率 <input id="timeline-hold" type="number" value="1" min=".15" max="8" step=".05"></label>
+              <label>キーフレームの注記 <input id="timeline-caption" type="text" maxlength="80"></label>
             </div>
             <div class="control-line">
               <button id="timeline-reset" type="button">基準順に戻す</button>
@@ -213,6 +229,8 @@
           <button id="interval-probe" type="button">区間内で動いて戻る式を探す</button>
         </div>
         <p id="heat-legend" class="hint"></p><div id="interval-result" class="hint"></div>
+        <button id="measure-displacement" type="button">選択式の変位を精密観測</button>
+        <div id="displacement-result" class="hint"></div>
         <details id="cause-panel"><summary>選択式の因果グラフ</summary>
           <label>参照状態 <select id="cause-state"><option value="current">現在</option><option value="original">原版</option><option value="before">比較A／履歴A</option><option value="after">比較B／履歴B</option></select></label>
           <div id="cause-graph"></div>
