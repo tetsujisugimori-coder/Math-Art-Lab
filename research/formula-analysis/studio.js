@@ -1,10 +1,11 @@
 import {compare, compareCoordinates, compareSampling, evaluateFormula, expressionLatex, geometryValues, kinds, labels, latex, validateEdit, validateSettings} from './engine.js';
-import {createStage, svg} from './stage.js';
+import {createStage, pathData, svg} from './stage.js';
 import {makeSynthetic, syntheticCounts} from './synthetic.js';
 import {works as animalWorks} from './works.js';
 import {ukiyoeWorks} from './ukiyoe-works.js';
 import {originalWorks} from './original-works.js';
 import {phase4Works} from './phase4-works.js';
+import {phase5Works} from './phase5-works.js';
 import {Journal, historyBytes} from './history.js';
 import {assemblyFrame, assemblySteps, dependencies} from './presentation.js';
 import {effectSpec} from './model-identity.js';
@@ -12,8 +13,12 @@ import {FrameStreams, streamRates} from './streams.js';
 import {analysisStatus, comparePrediction, predictImpact, probeFormula} from './phase4-analysis.js';
 import {moveStep, naturalTimeline, openTimeline, timelineSteps} from './phase4-timeline.js';
 import {createWorkerDiagnostics} from './worker-diagnostics.js';
+import {observeProperties} from './phase5-properties.js';
+import {measureDisplacement, observeTime} from './phase5-metrics.js';
+import {matchForecast, numericForecast} from './phase5-forecast.js';
+import {coordinateResearch} from './phase5-worker-client.js';
 
-const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works];
+const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works];
 
 const $ = (id) => document.getElementById(id);
 const frameSize = 1 / 30;
@@ -33,6 +38,7 @@ const ui = {work: works[0], mode: 'analysis', graph: false, time: 0, previous: 0
   lastFrame: 0, pendingFrame: null, compareRecords: new Map(), panel: 'stage'};
 const streams = new FrameStreams();
 const workerDiagnostics = createWorkerDiagnostics();
+const workerCoordinates = coordinateResearch();
 const timelines = new Map();
 let lastAnalysisWall = -Infinity;
 let comparisonStamp;
@@ -47,6 +53,7 @@ let baseBuildSteps = [];
 let buildTimeline;
 let forecast;
 let applyingCoefficient = false;
+let observation;
 
 function element(tag, text = '', attributes = {}) {
   const node = document.createElement(tag);
@@ -78,6 +85,61 @@ const visible = (formula) => formula.visibleExpression !== undefined || formula.
   ? currentMeta(formula.id).visible : !hidden(formula.id);
 const workDimensions = () => ui.work.viewBox;
 const selected = () => formulas.get(ui.selection);
+
+const observationLabels = {proven: '数学的に保証済み', sampled: '数値観測', tolerance: '許容誤差内', broken: '不成立', unobserved: '未観測・未証明'};
+const propertyStyles = {curve: '#314f51', connection: '#a33a21', reference: '#62418a', tangent: '#005d32'};
+const focusFormulas = {'twilight-catenary': 'main-cable', 'constant-width-moon': 'outline', 'cassini-loom': 'front', 'seasonal-shadow': 'yearline'};
+
+function describeNumber(value) {
+  if (!Number.isFinite(value)) return '—';
+  return Math.abs(value) < 1e-4 && value !== 0 ? value.toExponential(2) : compact(value);
+}
+
+function renderProperties(force = false) {
+  const section = $('property-panel');
+  if (section.hidden || !section.open) return;
+  if (ui.playing && !force && performance.now() - (observation?.wall ?? -Infinity) < 150) return;
+  const target = $('property-results');
+  const diagram = $('property-diagram');
+  const time = timeOfWork();
+  const direction = Number($('property-direction').value) * Math.PI / 180;
+  const hasEdits = Object.keys(ui.edits).length > 0;
+  $('property-restore').disabled = !hasEdits;
+  $('property-direction-label').hidden = ui.work.id !== 'constant-width-moon';
+  try {
+    const current = observeProperties(ui.work, ui.edits, time, ui.selection, direction);
+    const baseline = hasEdits ? observeProperties(ui.work, {}, time, ui.selection, direction) : current;
+    observation = {current, baseline, direction, time, wall: performance.now()};
+    const position = Number($('build-position').value);
+    const partial = ui.mode === 'build' && position < buildSteps.length;
+    const shown = partial ? assemblyFrame(buildSteps, position, false).shown : null;
+    const lines = partial ? current.lines.filter(({id}) => formulas.get(id)?.elements.some((item) => shown.has(item.id))) : current.lines;
+    $('property-context').textContent = (hasEdits ? '編集後・同時刻の基準値と比較' : '基準状態')
+      + ' ／ 式時刻 ' + second(time) + ' ／ ' + (ui.editScope ?? '編集未実施')
+      + (partial ? ' ／ 制作 ' + position + ' / ' + buildSteps.length + '、数値は完成モデル' : '');
+    diagram.setAttribute('viewBox', current.box.join(' '));
+    diagram.replaceChildren(
+      ...lines.map(({id, points, role}) => svg('path', {d: pathData(points, false),
+        fill: 'none', stroke: propertyStyles[role], 'stroke-width': role === 'curve' ? 2 : 1.25,
+        'vector-effect': 'non-scaling-stroke', ...(id ? {'data-property-formula': id} : {})})),
+      ...(partial ? [] : current.markers).map(({point, role}) => svg('circle', {cx: point[0], cy: point[1], r: 3.2, fill: propertyStyles[role]})));
+    const rows = current.observations.map((item) => {
+      const previous = baseline.observations.find(({name}) => name === item.name);
+      const row = element('div', '', {'data-property-status': item.status, class: 'property-row'});
+      row.append(element('strong', item.name), element('span', observationLabels[item.status], {class: 'property-status'}));
+      const value = Number.isFinite(item.value) ? describeNumber(item.value) + ' ' + item.unit : '';
+      const reference = hasEdits && Number.isFinite(previous?.value) ? ' ／ 基準 ' + describeNumber(previous.value) : '';
+      const test = Number.isFinite(item.target) ? ' ／ ずれ ' + describeNumber(item.error) + ' ／ 許容 ' + describeNumber(item.tolerance) : '';
+      row.append(element('p', value + reference + test || item.explanation || item.reason || '計算範囲外'));
+      return row;
+    });
+    target.replaceChildren(...rows);
+  } catch (error) {
+    observation = undefined;
+    diagram.replaceChildren();
+    target.textContent = '未観測・未証明。' + error.message;
+  }
+}
 const lightLevel = (time) => 1 + effectSpec.light * Math.sin(2 * Math.PI * time / ui.work.duration);
 
 function formatExpression(expression, variable = 'u') {
@@ -239,6 +301,7 @@ function setPanel(name) {
 
 function selectFormula(id, fromStage = false) {
   if (!formulas.has(id)) return;
+  if (id !== ui.selection && $('coordinate-worker-status').textContent) invalidateWorker();
   ui.selection = id;
   if (fromStage || !scopeForFilter().some((formula) => formula.id === id)) {
     ui.group = '';
@@ -253,6 +316,7 @@ function selectFormula(id, fromStage = false) {
   renderTracks();
   renderCause();
   renderWindow();
+  renderProperties(true);
 }
 
 const stage = createStage($('stage'), (ids) => {
@@ -664,6 +728,37 @@ function probeInterval() {
   info.replaceChildren(element('p', '単純な時刻条件の境界と有限標本を観測。途中で変化して復帰 ' + counts.returned
     + ' 式・端点差 ' + counts.endpoint + ' 式・時刻非依存 ' + counts.fixed + ' 式・未証明または対象外 ' + counts.unobserved + ' 式。'));
   for (const [item, t] of interior.slice(0, 18)) info.append(action(item.name + ' ' + second(t), 'select', {'data-id': item.id}));
+  if (!selected()) {
+    info.append(element('p', '座標式の区間変化を調べるには、作品または一覧で対象の式を選択します。'));
+    return;
+  }
+  try {
+    const formula = inCondition(selected(), condition);
+    const inspected = observeTime(ui.work, formula, before[formula.id], after[formula.id], a, b);
+    info.append(element('p', formula.name + ' ／ 座標とメタデータ ' + inspected.samples + ' 時刻・境界 ' + inspected.cuts.length
+      + ' 件 ／ 観測最大変位 ' + describeNumber(inspected.maximum) + ' 作品座標単位', {'data-coordinate-observation': inspected.status}));
+    info.append(element('p', inspected.reason));
+    for (const {from, to} of inspected.changes ?? []) info.append(element('p', '変化を観測 ' + second(from) + ' – ' + second(to)));
+  } catch (error) { info.append(element('p', '未観測。' + error.message)); }
+}
+
+function inspectDisplacement() {
+  const result = $('displacement-result');
+  const [a, b, before, after, condition = ui.category] = differences();
+  const formula = inCondition(selected(), condition);
+  if (!formula) { result.textContent = '作品または一覧で数式を選択してください。'; return; }
+  const equationTime = (time) => condition === 'camera' || condition === 'light' ? 0 : time;
+  try {
+    const first = evaluateFormula(formula, equationTime(a), ui.work, before[formula.id], false);
+    const last = evaluateFormula(formula, equationTime(b), ui.work, after[formula.id], false);
+    const legacy = compareCoordinates(first, last);
+    const dense = measureDisplacement(first, last, 256);
+    result.textContent = dense.reason ? '未観測。' + dense.reason : '33点方式 ' + describeNumber(legacy?.after?.maxDisplacement ?? 0)
+      + ' ／ 高密度と適応追加の観測最大 ' + describeNumber(dense.maximum) + ' ' + dense.unit
+      + ' ／ 観測点 ' + dense.count + '（要素・枝の合計） ／ 未観測点間隔の最大 Δu ' + describeNumber(dense.largestGap)
+      + ' ／ 許容誤差 ' + describeNumber(dense.tolerance) + '。区間全体の最大値は未証明。';
+    result.dataset.method = dense.reason ? 'unobserved' : 'dense-adaptive';
+  } catch (error) { result.textContent = '未観測。' + error.message; }
 }
 
 function differenceValue(value) {
@@ -723,6 +818,7 @@ function refreshComparison(force = false) {
   updateInspector();
   renderWindow();
   renderStreamStamp();
+  renderProperties(force);
   if (ui.mode === 'motion') {
     renderCause();
     updateHeat(camChanged || (condition === 'light' && Math.abs(lightLevel(a) - lightLevel(b)) > 1e-8)
@@ -910,6 +1006,7 @@ function setMode(mode) {
   if (mode === 'build') { pause(); ui.graph = false; $('assembly-space').value = 'scene'; updateBuild(); }
   $('build-panel').hidden = mode !== 'build';
   $('guide-panel').hidden = mode !== 'guide';
+  $('property-panel').hidden = !['analysis', 'graph', 'motion', 'build', 'experiment'].includes(mode);
   for (const button of $('modes').querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.mode === mode);
   renderModeButtons();
   renderStage();
@@ -934,6 +1031,7 @@ function renderTimelineEditor(keep = '') {
     (index + 1) + '　' + (kinds[step.name] ?? step.name), {value: step.id})));
   if (keep && buildSteps.some(({id}) => id === keep)) picker.value = keep;
   $('timeline-hold').value = buildSteps[picker.selectedIndex]?.hold ?? 1;
+  $('timeline-caption').value = buildSteps[picker.selectedIndex]?.caption ?? '';
 }
 
 function setBuildTimeline(timeline, keep = '') {
@@ -966,8 +1064,9 @@ function renderBuild() {
   $('build-note').textContent = (step ? '追加　' + (kinds[step.name] ?? step.name) : '描画前') + ' ／ '
     + (timelines.has(timelineKey()) ? '編集した追加順 ／ 基準 ' : '') + labels[$('build-order').value]
     + (ranks ? ' ／ この単位の元描画番号 ' + ranks.slice(0, 8).join('・')
-      + (ranks.length > 8 ? '…（' + ranks.length + '要素）' : '') : '') + ' ／ 重なりは元の描画順';
-  if (ui.mode === 'build') { renderStage(); renderWindow(); }
+      + (ranks.length > 8 ? '…（' + ranks.length + '要素）' : '') : '') + ' ／ 重なりは元の描画順'
+    + (step?.caption ? ' ／ キーフレーム ' + step.caption : '');
+  if (ui.mode === 'build') { renderStage(); renderWindow(); renderProperties(true); }
 }
 
 function runBuild() {
@@ -998,6 +1097,8 @@ function updateAssembly(reset = false) {
 function changeWork(id) {
   pause();
   workerDiagnostics.cancel();
+  workerCoordinates.cancel();
+  $('coordinate-worker-status').textContent = '';
   $('worker-status').textContent = '';
   stopBuild();
   if (!lookup.has(id)) lookup.set(id, makeSynthetic(Number(id.replace('synthetic-', ''))));
@@ -1020,11 +1121,14 @@ function changeWork(id) {
   ui.journal = workEdits.get(id)?.journal ?? new Journal(ui.work);
   ui.replay = null;
   forecast = undefined;
+  ui.editScope = Object.keys(ui.edits).length ? '作業中の編集' : undefined;
+  observation = undefined;
   streams.reset();
   lastAnalysisWall = -Infinity;
   comparisonStamp = undefined;
   heatMarks = new Map();
   $('interval-result').replaceChildren();
+  $('displacement-result').replaceChildren();
   ui.compareRecords = new Map();
   formulas = new Map(ui.work.formulas.map((formula) => [formula.id, formula]));
   parts = new Map();
@@ -1082,6 +1186,9 @@ function replaceEdits(edits, label, undo = true, record = true) {
   ui.replay = null;
   forecast = undefined;
   workerDiagnostics.cancel();
+  ui.editScope = Object.keys(edits).length ? '作業中の編集' : undefined;
+  workerCoordinates.cancel();
+  $('coordinate-worker-status').textContent = '';
   $('worker-status').textContent = '';
   streams.reset();
   streams.drawTime = ui.time;
@@ -1116,8 +1223,31 @@ function coefficientScope(key, number) {
 
 function coefficientPrediction(key, number, affected) {
   const time = timeOfWork();
-  return {selected: ui.selection, key, number, time, drawTime: ui.time, total: affected.length,
-    rows: affected.slice(0, 160).map((formula) => predictImpact(ui.work, inCondition(formula), getEdit(formula.id), time, key))};
+  const ordered = [...affected].sort((a, b) => Number(b.id === ui.selection) - Number(a.id === ui.selection));
+  const provisional = {...ui.edits};
+  for (const {id} of ordered) provisional[id] = {...getEdit(id), params: {...getEdit(id).params, [key]: number}};
+  const rows = ordered.slice(0, 160).map((item, index) => {
+    const formula = inCondition(item);
+    const structural = predictImpact(ui.work, formula, getEdit(formula.id), time, key);
+    if (index >= 12) return {...structural, numericReason: '定量観測は先頭12式まで'};
+    try { return {...structural, numeric: numericForecast(ui.work, formula, getEdit(formula.id), provisional[formula.id], time)}; }
+    catch (error) { return {...structural, numericReason: error.message}; }
+  });
+  const preserved = [];
+  if (focusFormulas[ui.work.id] && ordered.length) {
+    try {
+      const next = observeProperties(ui.work, provisional, time, ui.selection);
+      const base = observeProperties(ui.work, ui.edits, time, ui.selection);
+      for (const item of next.observations) {
+        const previous = base.observations.find(({name}) => name === item.name);
+        if (item.status === 'proven' || (item.status === 'tolerance' && previous?.status === 'tolerance' && item.target === previous.target)) {
+          preserved.push(item.name);
+        }
+      }
+    } catch { /* The measures stay unobserved if the provisional input cannot be evaluated. */ }
+  }
+  return {selected: ui.selection, key, number, time, drawTime: ui.time, total: affected.length, rows, preserved,
+    scope: $('edit-part').checked ? '連動編集' : '個別編集'};
 }
 
 function renderForecast() {
@@ -1127,19 +1257,38 @@ function renderForecast() {
     result.replaceChildren(element('p', '係数の入力中に影響を予測し、適用後に同じ式時刻の座標と実効値を比較します。'));
     return;
   }
-  const {key, number, time, drawTime, rows, total, applied} = forecast;
+  const {key, number, time, drawTime, rows, total, applied, preserved, scope} = forecast;
   const verdicts = {match: '予測と実測一致', unchanged: '予測のみ', unexpected: '予測外の変化', unobserved: '比較不能・未観測'};
-  const first = element('p', (applied ? '適用後の比較' : '適用前の予測') + '　' + key + ' → ' + compact(number)
+  const first = element('p', (applied ? '適用後の比較' : '適用前の予測') + '　' + scope + ' ' + key + ' → ' + compact(number)
     + ' ／ 描画 ' + second(drawTime) + '・式 ' + second(time) + ' ／ ' + total + ' 式');
   const list = rows.slice(0, 12).map((row) => {
-    const prediction = row.predicted ? row.derived.join(' → ') + '・描画要素 ' + row.elements.length + ' 件' : '波及経路なし';
+    const prediction = row.predicted ? row.paths.map(([source, dest]) => source + ' → ' + dest).join(' ／ ')
+      + '・描画要素 ' + row.elements.length + ' 件' : '波及経路なし';
     const measured = row.verdict ? ' ／ ' + verdicts[row.verdict] + (row.categories.length
       ? '（' + row.categories.map((category) => labels[category] ?? category).join('、') + '）' : '') : '';
-    return element('p', row.part + ' · ' + row.id + ' ／ ' + prediction + measured, {'data-verdict': row.verdict ?? 'pending'});
+    const block = element('details', '', {'data-verdict': row.verdict ?? 'pending'});
+    block.open = row.id === ui.selection;
+    block.append(element('summary', row.part + ' · ' + row.id + measured), element('p', '依存経路　' + prediction),
+      action('作品上で強調', 'select', {'data-id': row.id}));
+    if (row.numeric) {
+      const measure = row.numeric.geometry;
+      block.append(element('p', measure.reason ? '座標予測は未観測。' + measure.reason
+        : '予測最大変位 ' + describeNumber(measure.maximum) + ' ' + measure.unit + ' ／ ' + measure.count + ' 点の有限観測'));
+      for (const item of row.numericResult ?? row.numeric.rows) {
+        const actual = Number.isFinite(item.actual) ? ' ／ 実測 ' + describeNumber(item.actual) + ' ／ 差 ' + describeNumber(item.error)
+          + ' ／ 相対誤差 ' + (item.relative === null ? '基準ゼロのため未定義' : describeNumber(item.relative))
+          + ' ／ ' + (item.correct ? '許容誤差内' : '不一致') + ' ／ ' + item.source
+          : item.reason ? ' ／ 未観測 ' + item.reason : '';
+        block.append(element('p', item.name + '　基準 ' + describeNumber(item.baseline) + ' ／ 予測 ' + describeNumber(item.predicted)
+          + ' ' + item.unit + actual, {'data-numeric-observation': item.name}));
+      }
+    } else block.append(element('p', '数値未観測。' + (row.numericReason ?? '比較する座標がありません。')));
+    return block;
   });
   const counts = Object.entries(verdicts).map(([key, label]) => label + ' ' + rows.filter((row) => row.verdict === key).length);
   if (total > rows.length) counts.push('上限による未観測 ' + (total - rows.length));
-  result.replaceChildren(first, ...(applied ? [element('p', counts.join(' ／ '))] : []), ...list);
+  const stable = preserved.length ? '予測上維持する性質　' + preserved.join(' ／ ') : '不変条件の維持は未観測。';
+  result.replaceChildren(first, element('p', stable), ...(applied ? [element('p', counts.join(' ／ '))] : []), ...list);
 }
 
 function setCoefficient(key, number) {
@@ -1152,13 +1301,19 @@ function setCoefficient(key, number) {
     changes[item.id] = validateEdit(item, {...getEdit(item.id), params: {...getEdit(item.id).params, [key]: number}}, ui.work);
   }
   replaceEdits(changes, formula.part + '・' + key + ' = ' + number);
+  ui.editScope = prediction.scope + '（' + prediction.total + ' 式）';
   const rows = prediction.rows.map((item) => {
     try {
-      return comparePrediction(ui.work, inCondition(formulas.get(item.id)), previous[item.id], getEdit(item.id), prediction.time, item);
+      const current = inCondition(formulas.get(item.id));
+      const measured = comparePrediction(ui.work, current, previous[item.id], getEdit(item.id), prediction.time, item);
+      const numericResult = item.numeric && matchForecast(ui.work, current, getEdit(item.id), prediction.time, item.numeric,
+        $('assembly-space').value === 'raw' ? null : stage.rendered(item.id));
+      return {...measured, numericResult};
     } catch { return {...item, verdict: 'unobserved', categories: []}; }
   });
   forecast = {...prediction, rows, applied: true};
   renderForecast();
+  renderProperties(true);
   if (matching.length > 1) $('edit-part').checked = true;
 }
 
@@ -1319,7 +1474,7 @@ controls.append(...researchOptions.map((option) => option.cloneNode(true)));
 $('research-count').append(...researchOptions);
 picker.append(controls);
 picker.addEventListener('change', () => changeWork(picker.value));
-$('featured-works').append(...phase4Works.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
+$('featured-works').append(...phase5Works.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
 $('open-synthetic').addEventListener('click', () => {
   controls.hidden = false;
   picker.value = $('research-count').value;
@@ -1334,6 +1489,53 @@ $('exit-synthetic').addEventListener('click', () => {
 });
 $('worker-probe').addEventListener('click', () => workerDiagnostics.run(ui.time, ui.journal.model,
   (status) => { $('worker-status').textContent = status; }));
+$('coordinate-worker-probe').addEventListener('click', () => {
+  pause();
+  const formula = inCondition(selected() ?? ui.work.formulas.find(({motion}) => motion.length));
+  const result = $('coordinate-worker-status');
+  if (!formula) { result.textContent = '照合する数式を選択してください。'; return; }
+  const frame = evaluateFormula(formula, timeOfWork(), ui.work, getEdit(formula.id));
+  const generation = ui.journal.model + '/' + streams.epoch;
+  workerCoordinates.run({formula, duration: ui.work.duration, edit: getEdit(formula.id), generation,
+    evaluationTime: frame.t, drawingTime: streams.drawTime, presentationTime: ui.time},
+  frame.elements.flatMap(({points}) => points.flat()), (record) => {
+    result.dataset.status = record.status;
+    result.textContent = record.status === 'pending' ? '選択式の座標を照合中'
+      : record.note ?? ((record.status === 'match' ? '座標照合PASS' : '座標差あり') + ' ／ 出力 ' + record.coordinateCount
+      + ' 点・' + record.bytes + ' B ／ 描画 ' + second(record.drawingTime) + '・演出 ' + second(record.presentationTime)
+      + '・評価 ' + second(record.evaluationTime) + ' ／ 計算 ' + describeNumber(record.computationMs) + ' ms'
+      + '・往復 ' + describeNumber(record.roundTripMs) + ' ms ／ 世代 ' + record.generation.split('/').at(-1));
+  });
+});
+$('property-panel').addEventListener('toggle', () => renderProperties(true));
+$('build-properties').addEventListener('click', () => {
+  $('property-panel').open = true;
+  renderProperties(true);
+  $('property-panel').querySelector('summary').focus();
+  $('property-panel').scrollIntoView({block: 'start'});
+});
+$('property-direction').addEventListener('input', () => renderProperties(true));
+$('property-diagram').addEventListener('click', (event) => {
+  if (event.target.dataset.propertyFormula) selectFormula(event.target.dataset.propertyFormula);
+});
+$('property-restore').addEventListener('click', () => {
+  replaceEdits({}, '数学的性質の観測を基準へ復帰');
+  ui.editScope = '基準へ復帰';
+  renderProperties(true);
+});
+$('property-export').addEventListener('click', () => {
+  renderProperties(true);
+  if (!observation) return;
+  const formula = selected() ?? formulas.get(ui.work.id + '-' + (focusFormulas[ui.work.id] ?? ''));
+  const status = displayedAnalysis();
+  const payload = {version: 'math-art-scouter/1', artworkId: ui.work.id, modelGeneration: ui.journal.model,
+    partId: formula?.partId ?? null, formulaId: formula?.id ?? null, drawingTime: streams.drawTime, equationTime: observation.time,
+    comparison: {state: status.state, a: status.a ?? null, b: status.b ?? null}, provenance: formula?.provenance ?? null,
+    effective: formula ? currentMeta(formula.id).effective : {}, coordinates: observation.current.lines,
+    observations: observation.current.observations};
+  $('property-panel').dispatchEvent(new CustomEvent('math-art-observation', {detail: payload, bubbles: true}));
+  download(ui.work.id + '-scouter.json', JSON.stringify(payload, null, 2));
+});
 function selectWorkshop(name) {
   for (const button of document.querySelectorAll('[data-workshop]')) button.setAttribute('aria-pressed', button.dataset.workshop === name);
   setMode(name === 'art' ? 'view' : name === 'analysis' ? 'analysis' : 'motion');
@@ -1351,6 +1553,14 @@ document.querySelector('.workshops').addEventListener('click', (event) => {
 document.querySelector('.portal-utilities').addEventListener('click', (event) => {
   const entrance = event.target.dataset.entrance;
   if (entrance === 'lab') { $('research-panel').open = true; $('research-count').focus(); }
+  else if (entrance === 'properties') {
+    selectWorkshop('analysis');
+    setPanel('stage');
+    $('property-panel').open = true;
+    renderProperties(true);
+    $('property-panel').querySelector('summary').focus();
+    $('property-panel').scrollIntoView({block: 'start'});
+  }
   else if (entrance) setMode(entrance);
 });
 $('modes').addEventListener('click', (event) => { if (event.target.dataset.mode) setMode(event.target.dataset.mode); });
@@ -1366,6 +1576,7 @@ $('hit-choices').addEventListener('keydown', (event) => {
 });
 $('clear-selection').addEventListener('click', () => {
   ui.selection = ''; $('solo').checked = false; renderInspector(); renderList(); renderTree(); renderStage(); renderTracks();
+  renderProperties(true);
 });
 for (const id of ['search', 'filter', 'sort']) $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { ui.page = 0; renderList(); });
 $('list-prev').addEventListener('click', () => { ui.page--; renderList(); });
@@ -1391,15 +1602,20 @@ $('build-next').addEventListener('click', () => { stopBuild(); $('build-position
 $('build-back').addEventListener('click', () => { stopBuild(); $('build-position').stepDown(); renderBuild(); });
 $('build-dual').addEventListener('change', renderBuild);
 $('timeline-original').addEventListener('change', renderBuild);
-$('timeline-step').addEventListener('change', () => { $('timeline-hold').value = buildSteps[$('timeline-step').selectedIndex]?.hold ?? 1; });
+$('timeline-step').addEventListener('change', () => {
+  const step = buildSteps[$('timeline-step').selectedIndex];
+  $('timeline-hold').value = step?.hold ?? 1;
+  $('timeline-caption').value = step?.caption ?? '';
+});
 for (const [id, offset] of [['timeline-up', -1], ['timeline-down', 1]]) {
   $(id).addEventListener('click', () => setBuildTimeline(moveStep(buildTimeline, $('timeline-step').selectedIndex, offset), $('timeline-step').value));
 }
-$('timeline-hold').addEventListener('change', () => {
+for (const control of ['timeline-hold', 'timeline-caption']) $(control).addEventListener('change', () => {
   const id = $('timeline-step').value;
   const hold = $('timeline-hold').valueAsNumber;
+  const caption = $('timeline-caption').value.trim();
   try {
-    const candidate = {...buildTimeline, steps: buildTimeline.steps.map((step) => step.id === id ? {...step, hold} : step)};
+    const candidate = {...buildTimeline, steps: buildTimeline.steps.map((step) => step.id === id ? {...step, hold, caption} : step)};
     setBuildTimeline(openTimeline(candidate, ui.work, baseBuildSteps), id);
   } catch (error) { notify(error.message); renderTimelineEditor(id); }
 });
@@ -1436,9 +1652,14 @@ for (const id of ['window-mode', 'window-corner', 'window-content', 'window-dens
   'lens-anchor', 'lens-magnify', 'lens-distortion']) {
   $(id).addEventListener('input', renderWindow);
 }
-$('play').addEventListener('click', start);
+$('play').addEventListener('click', () => { invalidateWorker(); start(); });
 function invalidateWorker() {
   workerDiagnostics.cancel();
+  workerCoordinates.cancel();
+  if ($('coordinate-worker-status').textContent) {
+    $('coordinate-worker-status').dataset.status = 'canceled';
+    $('coordinate-worker-status').textContent = '時刻の変更で座標照合を終了しました。';
+  }
   if ($('worker-status').textContent) $('worker-status').textContent = '停止または時刻変更により、旧応答の受け付けを終了しました。';
 }
 $('pause').addEventListener('click', () => { invalidateWorker(); pause(); });
@@ -1447,6 +1668,7 @@ $('frame-back').addEventListener('click', () => { invalidateWorker(); pause(); s
 $('frame-next').addEventListener('click', () => { invalidateWorker(); pause(); setTime(ui.time + frameSize, true); });
 $('time').addEventListener('input', () => { invalidateWorker(); pause(); setTime($('time').valueAsNumber, true); });
 $('motion-case').addEventListener('change', () => {
+  invalidateWorker();
   pause();
   ui.category = $('motion-case').value;
   ui.replay = null;
@@ -1464,6 +1686,7 @@ $('cause-state').addEventListener('change', renderCause);
 $('cause-panel').addEventListener('toggle', renderCause);
 $('heat-mode').addEventListener('change', () => refreshComparison(true));
 $('interval-probe').addEventListener('click', probeInterval);
+$('measure-displacement').addEventListener('click', inspectDisplacement);
 for (const id of ['compare-mode', 'time-a', 'time-b', 'include-fixed']) $(id).addEventListener('change', () => {
   if (id !== 'include-fixed') ui.replay = null;
   refreshComparison(true);
@@ -1474,5 +1697,5 @@ for (const [button, input] of [['set-a', 'time-a'], ['set-b', 'time-b']]) $(butt
   $('compare-mode').value = 'ab';
   refreshComparison(true);
 });
-if (document.documentElement.dataset.revision) $('edition').textContent = '第4次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 設定 v1／履歴 v3／制作順 v1';
+if (document.documentElement.dataset.revision) $('edition').textContent = '第5次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 設定 v1／履歴 v3／制作順 v1';
 changeWork(works[0].id);

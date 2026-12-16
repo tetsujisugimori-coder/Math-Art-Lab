@@ -1,0 +1,188 @@
+import {coordinateTracks, evaluateFormula} from './engine.js';
+import {coordinateTolerance} from './phase5-metrics.js';
+
+const TAU = 2 * Math.PI;
+const observationTolerance = 1e-6;
+const equalCoordinates = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const modelPoint = (frame, u, index = 0, track = 0) => coordinateTracks(frame, frame.elements[index]).at[track](u);
+const property = (name, value, target, unit = '作品座標単位') => {
+  if (!Number.isFinite(value)) return {name, status: 'unobserved', unit};
+  if (target === undefined) return {name, status: 'sampled', value, unit};
+  const error = Math.abs(value - target);
+  return {name, status: error <= observationTolerance ? 'tolerance' : 'broken', value, target, error, unit, tolerance: observationTolerance};
+};
+const missing = (name, reason) => ({name, status: 'unobserved', reason});
+const statement = (name, explanation) => ({name, status: 'proven', explanation});
+
+function pointsOn(frame, count, element = 0) {
+  const sample = coordinateTracks(frame, frame.elements[element]).at[0];
+  const [min, max] = frame.domain;
+  return Array.from({length: count + 1}, (_, i) => sample(min + (max - min) * i / count));
+}
+
+function bridge(get, edits) {
+  const cable = get('main-cable'), farCable = get('far-cable'), deck = get('deck');
+  const center = 380;
+  const start = modelPoint(cable, cable.domain[0]), finish = modelPoint(cable, cable.domain[1]);
+  const anchors = [[126, 94], [634, 94]];
+  const observations = [
+    property('主索の固定点の最大ずれ', Math.max(equalCoordinates(start, anchors[0]), equalCoordinates(finish, anchors[1])), 0),
+    cable.domain[0] <= center && cable.domain[1] >= center ? property('中央のたわみ', modelPoint(cable, center)[1] - 94)
+      : missing('中央のたわみ', '中央が現在の定義域から外れています'),
+    property('実効懸垂線係数 a', cable.effective.a),
+  ];
+  const lines = [{id: cable.id, points: pointsOn(cable, 72), role: 'curve'}];
+  const markers = anchors.map((point) => ({point, role: 'reference'}));
+  let maxTop = 0, maxBottom = 0, covered = 0;
+  for (let i = 1; i <= 39; i++) {
+    const hanger = get('hanger-' + i);
+    for (const [index, chain] of [[0, farCable], [1, cable]]) {
+      const [lo, hi] = hanger.domain;
+      const upper = modelPoint(hanger, lo, index), lower = modelPoint(hanger, hi, index);
+      const x = upper[0];
+      if (x < chain.domain[0] || x > chain.domain[1] || x < deck.domain[0] || x > deck.domain[1]
+        || !hanger.visible || !chain.visible || !deck.visible) continue;
+      covered++;
+      maxTop = Math.max(maxTop, equalCoordinates(upper, modelPoint(chain, x)));
+      const [deckX, deckY] = modelPoint(deck, x);
+      maxBottom = Math.max(maxBottom, equalCoordinates(lower, [deckX, deckY - (index === 0 ? 8 : 0)]));
+      if (index === 1 && [1, 10, 20, 30, 39].includes(i)) {
+        lines.push({id: hanger.id, points: [upper, lower], role: 'connection'});
+      }
+    }
+  }
+  observations.push(covered === 78 ? property('主索・吊材の最大接続ずれ（78端点）', maxTop, 0)
+    : missing('主索・吊材の接続', '定義域または表示で対象外となる端点があります（' + covered + ' / 78）'));
+  observations.push(covered === 78 ? property('吊材・橋桁の最大接続ずれ（奥列8単位補正）', maxBottom, 0)
+    : missing('吊材・橋桁の接続', '一部の対象が表示・定義域外です'));
+  const shapeOverride = edits[cable.id]?.domain || edits[cable.id]?.expression !== undefined;
+  if (!shapeOverride) observations.push(statement('固定点と左右対称性', '支持点の x では二つの cosh 項が相殺し、cosh は偶関数です。係数 a を変えても成立します。'));
+  return {observations, lines, markers, box: [111, 68, 538, 254]};
+}
+
+function difference(point, theta, h = 1e-4) {
+  const a = point(theta - h), p = point(theta), b = point(theta + h);
+  const dx = (b[0] - a[0]) / (2 * h), dy = (b[1] - a[1]) / (2 * h);
+  const ddx = (b[0] + a[0] - 2 * p[0]) / h ** 2, ddy = (b[1] + a[1] - 2 * p[1]) / h ** 2;
+  const speed = Math.hypot(dx, dy);
+  return speed > coordinateTolerance ? {tangent: [dx / speed, dy / speed],
+    curvature: Math.abs(dx * ddy - dy * ddx) / speed ** 3} : null;
+}
+
+function lunar(get, edits, rawAngle) {
+  const outline = get('outline'), upper = get('upper-rail'), lower = get('lower-rail');
+  const angle = Math.atan2(outline.parent[1], outline.parent[0]);
+  const samples = pointsOn(outline, 720);
+  const [min, max] = outline.domain;
+  const full = Math.abs(max - min - TAU) < coordinateTolerance;
+  const transformAngle = (normal) => ((normal - angle - min) % TAU + TAU) % TAU + min;
+  const upperPoint = modelPoint(outline, transformAngle(-Math.PI / 2));
+  const lowerPoint = modelPoint(outline, transformAngle(Math.PI / 2));
+  const upperY = modelPoint(upper, upper.domain[0])[1], lowerY = modelPoint(lower, lower.domain[0])[1];
+  const targetWidth = 2 * outline.params.radius;
+  const contact = [['upper-contact', upperPoint, upperY], ['lower-contact', lowerPoint, lowerY]];
+  const observations = [
+    full ? property('曲線の縦幅', lowerPoint[1] - upperPoint[1], targetWidth) : missing('曲線の縦幅', '外周の定義域が一周ありません'),
+    property('支持線間隔', lowerY - upperY, targetWidth),
+  ];
+  const lines = [{id: outline.id, points: samples, role: 'curve'}];
+  for (const rail of [upper, lower]) if (rail.visible) lines.push({id: rail.id, points: pointsOn(rail, 1), role: 'reference'});
+  const markers = [];
+  for (const [id, expected, y] of contact) {
+    const current = get(id);
+    const oppositeAngles = [current.domain[0], current.domain[0] + Math.PI];
+    // Use opposite exact ellipse points to recover the live marker centre.
+    const [a, b] = oppositeAngles.map((u) => modelPoint(current, u));
+    const marker = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const name = id.startsWith('upper') ? '上' : '下';
+    const rail = id.startsWith('upper') ? upper : lower;
+    const [railA, railB] = rail.domain.map((u) => modelPoint(rail, u));
+    const withinRail = Math.min(railA[0], railB[0]) <= expected[0] && expected[0] <= Math.max(railA[0], railB[0]);
+    observations.push(full && current.visible
+      ? property(name + 'の接点マーカーのずれ', equalCoordinates(expected, marker), 0) : missing(name + 'の接点マーカー', '外周または接点が部分表示です'));
+    observations.push(full && rail.visible && withinRail
+      ? property(name + 'の支持線とのずれ', Math.abs(expected[1] - y), 0) : missing(name + 'の支持線', '接触候補が支持線の描画区間にありません'));
+    if (full) markers.push({point: expected, role: 'reference'});
+    if (current.visible) markers.push({point: marker, role: 'connection'});
+  }
+  if (full) {
+    const r = outline.params.radius, lobes = outline.params.lobes;
+    if (!edits[outline.id]?.domain && r > 0 && Math.abs(lobes) <= .105) {
+      observations.push(statement('全方向の定幅性', '奇数調波の支持関数が対向方向で相殺し、h(θ)+h(θ+π)=2r。曲率半径の下限は r(1−8|lobes|−24×0.005)>0 です。'));
+    }
+    const area = samples.slice(1).reduce((total, point, i) => total + samples[i][0] * point[1] - samples[i][1] * point[0], 0);
+    observations.push(property('外周の面積（720辺近似）', Math.abs(area) / 2, undefined, '作品座標単位²'));
+    const u = transformAngle(rawAngle);
+    const local = (theta) => modelPoint(outline, transformAngle(theta + angle));
+    const tangent = difference(local, u);
+    const p = modelPoint(outline, u);
+    if (tangent) {
+      observations.push(property('観測点の曲率（中心差分）', tangent.curvature, undefined, '1 / 作品座標単位'));
+      observations.push(property('接線の角度', Math.atan2(tangent.tangent[1], tangent.tangent[0]) * 180 / Math.PI, undefined, '°'));
+      observations.push(property('法線の角度', rawAngle * 180 / Math.PI, undefined, '°'));
+      const line = (vector) => [p.map((v, i) => v - 32 * vector[i]), p.map((v, i) => v + 32 * vector[i])];
+      lines.push({points: line(tangent.tangent), role: 'tangent'}, {points: line([Math.cos(rawAngle), Math.sin(rawAngle)]), role: 'reference'});
+      markers.push({point: p, role: 'connection'});
+    }
+  }
+  return {observations, lines, markers, box: [91, 58, 580, 355]};
+}
+
+function cassini(get) {
+  const front = get('front');
+  const probe = get('probe');
+  const half = front.params.halfFocus;
+  const level = front.effective.productRadius;
+  const target = level ** 2;
+  const product = ([x, y]) => Math.hypot(x - (380 - half), y - 235) * Math.hypot(x - (380 + half), y - 235);
+  const lines = Array.from({length: 4}, (_, i) => ({id: front.id, points: pointsOn(front, 72, i), role: 'curve'}));
+  const residual = Math.max(...lines.flatMap(({points}) => points.map((point) => Math.abs(product(point) - target))));
+  const marker = [probe.effective.probeX, probe.effective.probeY];
+  const observations = [
+    property('距離積の目標 b²', target, undefined, '作品座標単位²'),
+    property('描画4枝の距離積の最大残差（各73点）', residual, 0, '作品座標単位²'),
+    property('光点と外周の距離積の差', product(marker) - target, 0, '作品座標単位²'),
+    property('b − 焦点までの距離 a（負で二葉、正で連結）', level - half),
+  ];
+  const foci = [[380 - half, 235], [380 + half, 235]];
+  lines.push(...foci.map((point) => ({points: [point, marker], role: 'connection'})));
+  return {observations, lines, markers: [...foci.map((point) => ({point, role: 'reference'})), {point: marker, role: 'connection'}], box: [118, 53, 524, 364]};
+}
+
+function solar(get) {
+  const tip = get('tip'), year = get('yearline'), pole = [380, 409];
+  const measured = [tip.effective.shadowX, tip.effective.shadowY];
+  const e = tip.effective;
+  const predicted = e.season >= year.domain[0] && e.season <= year.domain[1] ? modelPoint(year, e.season) : null;
+  const closedForm = [380 - 612 * e.east / e.up, 409 + 153 * e.north / e.up];
+  const observations = [
+    predicted ? property('現在の影と年周曲線のずれ', equalCoordinates(measured, predicted), 0)
+      : missing('現在の影と年周曲線のずれ', '現時刻が編集後の年周曲線の定義域外です'),
+    property('太陽方向から投影した座標との差', equalCoordinates(measured, closedForm), 0),
+    property('単位太陽方向の長さ', Math.hypot(e.east, e.north, e.up), 1, '無次元'),
+    property('太陽の高度', Math.asin(e.up) * 180 / Math.PI, undefined, '°'),
+    property('一周期の閉鎖差', equalCoordinates(modelPoint(year, year.domain[0]), modelPoint(year, year.domain[1])), 0),
+  ];
+  const lines = [{id: year.id, points: pointsOn(year, 128), role: 'curve'}, {id: tip.id, points: [pole, measured], role: 'connection'}];
+  return {observations, lines, markers: [{point: pole, role: 'reference'}, {point: measured, role: 'connection'}], box: [140, 35, 490, 405]};
+}
+
+export function observeProperties(work, edits, time, selection, direction = Math.PI / 2) {
+  const formulas = new Map(work.formulas.map((formula) => [formula.id, formula]));
+  const get = (suffix) => {
+    const formula = formulas.get(work.id + '-' + suffix);
+    if (!formula) return undefined;
+    return evaluateFormula(formula, time, work, edits[formula.id], false);
+  };
+  if (work.id === 'twilight-catenary') return bridge(get, edits);
+  if (work.id === 'constant-width-moon') return lunar(get, edits, direction);
+  if (work.id === 'cassini-loom') return cassini(get);
+  if (work.id === 'seasonal-shadow') return solar(get);
+  const formula = work.formulas.find(({id}) => id === selection) ?? work.formulas.find(({motion}) => motion.length);
+  if (!formula) return {observations: [missing('数式観測', '動作式または対象の選択がありません')], lines: [], markers: [], box: work.viewBox};
+  const frame = evaluateFormula(formula, time, work, edits[formula.id], false);
+  const points = pointsOn(frame, 128);
+  return {observations: [property('曲線両端間の距離', equalCoordinates(points[0], points.at(-1))),
+    property('曲線長（128分割近似）', points.slice(1).reduce((total, p, i) => total + equalCoordinates(points[i], p), 0))],
+    lines: [{id: formula.id, points, role: 'curve'}], markers: [], box: work.viewBox};
+}

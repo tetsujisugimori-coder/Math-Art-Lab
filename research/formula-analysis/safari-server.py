@@ -27,6 +27,8 @@ def run():
         "/edition.json": ("EDITION.json", "application/json"),
         "/Art/twilight-catenary-0.png": ("Art/twilight-catenary-0.png", "image/png"),
         "/Art/constant-width-moon-0.png": ("Art/constant-width-moon-0.png", "image/png"),
+        "/Art/cassini-loom-0.png": ("Art/cassini-loom-0.png", "image/png"),
+        "/Art/seasonal-shadow-0.png": ("Art/seasonal-shadow-0.png", "image/png"),
     }
     response = {url: ((root / filename).read_bytes(), content_type) for url, (filename, content_type) in pages.items()}
 

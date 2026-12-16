@@ -1,4 +1,6 @@
 import {evaluateFormula} from './engine.js';
+import {changedEdits, PickIndex} from './phase5-cache.js';
+import {timeDependent} from './phase5-metrics.js';
 import {createHybrid} from './hybrid.js';
 
 const namespace = 'http://www.w3.org/2000/svg';
@@ -77,14 +79,18 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
   let selectionKey = '';
   let viewKey = '';
   let visible = new Map();
+  let index;
+  let highlights = new Map();
   let previousWork, previousEdits, previousFullPaint;
-  let preparedWork, ordered, moving, groups;
+  let preparedWork, ordered, entries, moving, dynamic, groups;
 
   function reset(work) {
     surface?.reset();
     nodes = new Map();
     cache = new Map();
     visible = new Map();
+    highlights = new Map();
+    index = undefined;
     selectionKey = '';
     previousWork = previousEdits = previousFullPaint = preparedWork = undefined;
     const paths = [];
@@ -102,7 +108,9 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     if (preparedWork !== work) {
       preparedWork = work;
       ordered = work.formulas.map((formula, index) => ({formula, index}));
-      moving = ordered.filter(({formula}) => formula.motion.length || formula.frame);
+      entries = new Map(ordered.map((entry) => [entry.formula.id, entry]));
+      moving = ordered.filter(({formula}) => timeDependent(formula));
+      dynamic = new Set(moving.map(({formula}) => formula.id));
       groups = [...new Set(work.formulas.map((formula) => formula.partId))];
     }
     const key = JSON.stringify([view, graph]);
@@ -111,15 +119,16 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim, Boolean(assembly), cull,
       assembly?.key, cull ? key : null]);
     const appearanceChanged = appearance !== selectionKey;
-    const sparse = renderer === 'svg' && !forceAll && !assembly && !heat?.size && !selection && !pins.size
-      && previousWork === work && previousEdits === edits && previousFullPaint
+    const sparse = renderer === 'svg' && !forceAll && !assembly && !heat?.size
+      && previousWork === work && previousFullPaint
       && !appearanceChanged;
-    const candidates = sparse ? moving : ordered;
+    const affected = sparse ? changedEdits(previousEdits, edits) : [];
+    const candidates = sparse ? [...moving, ...affected.filter((id) => !dynamic.has(id) && entries.has(id)).map((id) => entries.get(id))] : ordered;
     // Prepare a complete frame before changing SVG, so an invalid frame leaves the previous image intact.
     const updates = new Map();
     for (const {formula} of candidates) {
       const old = cache.get(formula.id);
-      const moment = formula.motion.length || formula.frame ? t : 0;
+      const moment = dynamic.has(formula.id) ? t : 0;
       if (forceAll || !old || old.formula !== formula || old.time !== moment || old.edit !== edits[formula.id]) {
         const frame = evaluateFormula(formula, t, work, edits[formula.id]);
         const elements = frame.elements.map((item) => ({...item, screenExtent: extent(item.points), rawExtent: extent(item.rawPoints)}));
@@ -135,8 +144,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     }
     const includedParts = unit === 'group' ? new Set(groups.slice(0, count)) : null;
     selectionKey = appearance;
-    if (!sparse) visible.clear();
-    const highlighted = [];
+    if (!sparse) { visible.clear(); highlights.clear(); index = undefined; }
     const raster = [];
     for (const {formula, index} of candidates) {
       const updated = updates.has(formula.id);
@@ -147,6 +155,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         && (!graph || formula.kind !== 'manual') && (!solo || active.has(formula.id));
       const selected = dim && active.has(formula.id);
       const rows = [];
+      const highlighted = [];
       frame.elements.forEach((element, i) => {
         const node = nodes.get(formula.id)[i];
         const on = included && (!assembly || assembly.shown.has(element.id)) &&
@@ -182,12 +191,15 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         }
       });
       visible.set(index, rows);
+      if (highlighted.length) highlights.set(index, highlighted);
+      else highlights.delete(index);
     }
+    if (index && sparse) for (const entry of candidates) index.set(entry.index, visible.get(entry.index));
     const activeRenderer = surface?.paint(graph ? 'svg' : renderer, view, raster) ?? 'svg';
     stage.dataset.renderer = activeRenderer;
     const layer = activeRenderer !== 'svg' ? '0' : '1';
     if (drawing.getAttribute('opacity') !== layer) drawing.setAttribute('opacity', layer);
-    overlays.replaceChildren(...highlighted);
+    overlays.replaceChildren(...[...highlights.entries()].sort(([a], [b]) => a - b).flatMap(([, nodes]) => nodes));
     previousWork = work;
     previousEdits = edits;
     previousFullPaint = renderer === 'svg' && !heat?.size;
@@ -202,7 +214,11 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     if (p.x < left || p.x > left + width || p.y < top || p.y > top + height) { onSelect([]); return; }
     const radius = 8 / Math.max(.001, Math.hypot(matrix.a, matrix.b));
     const hits = new Map();
-    for (const rows of visible.values()) for (const {formula, node, element, points, box} of rows) {
+    if (!index) {
+      index = new PickIndex();
+      for (const [order, rows] of visible) index.set(order, rows);
+    }
+    for (const {formula, node, element, points, box} of index.query(p.x, p.y, radius)) {
       const width = Number(node.getAttribute('stroke-width'));
       const padding = radius + width / 2;
       if (!points.length || !withinView(box, [p.x, p.y, 0, 0], padding)) continue;
@@ -215,5 +231,8 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     }
     onSelect([...hits.keys()].reverse());
   });
-  return {reset, render};
+  return {reset, render, rendered(id) {
+    return (nodes.get(id) ?? []).map((node) => ({id: node.dataset.element, path: node.getAttribute('d'),
+      displayed: node.style.display !== 'none', opacity: Number(node.getAttribute('opacity'))}));
+  }};
 }

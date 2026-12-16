@@ -55,6 +55,7 @@ export function bound(expression, variables) {
     case '^': {
       const base = terms[0];
       const exp = terms[1];
+      if (exp === 0.5 && a[0] >= 0 && a.every(Number.isFinite)) return enclosure(a.map(Math.sqrt));
       // A positive literal raised to a bounded real exponent is monotone in that exponent.
       if (typeof base === 'number' && Number.isFinite(base) && base > 0) {
         if (!b.every(Number.isFinite) || b[0] > b[1] || magnitude(b) > 128) {

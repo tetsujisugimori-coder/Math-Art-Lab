@@ -15,7 +15,9 @@ const output = resolve(file);
 const sources = new Set(['studio.js', 'stage.js', 'engine.js', 'works.js', 'synthetic.js', 'bounds.js', 'history.js',
   'ukiyoe-works.js', 'ukiyoe-common.js', 'ukiyoe-landscapes.js', 'ukiyoe-people.js', 'presentation.js',
   'model-identity.js', 'original-works.js', 'hybrid.js', 'streams.js',
-  'phase4-works.js', 'phase4-analysis.js', 'phase4-timeline.js', 'worker-diagnostics.js']);
+  'phase4-works.js', 'phase4-analysis.js', 'phase4-timeline.js', 'worker-diagnostics.js',
+  'phase5-works.js', 'phase5-metrics.js', 'phase5-properties.js', 'phase5-cache.js', 'phase5-forecast.js',
+  'phase5-worker-client.js', 'phase5-coordinate-worker.js']);
 const sourceModules = {
   name: 'studio-sources',
   setup(builder) {
@@ -29,12 +31,14 @@ const sourceModules = {
     }));
   },
 };
-const [html, css, bundle] = await Promise.all([
+const [html, css, bundle, worker] = await Promise.all([
   readFile(resolve(directory, 'index.html'), 'utf8'),
   readFile(resolve(directory, 'studio.css'), 'utf8'),
   build({entryPoints: ['studio:studio.js'], plugins: [sourceModules], bundle: true, format: 'iife', target: ['es2022'], write: false, legalComments: 'inline'}),
+  build({entryPoints: ['studio:phase5-coordinate-worker.js'], plugins: [sourceModules], bundle: true, format: 'iife', target: ['es2022'], write: false}),
 ]);
-const script = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const script = ('globalThis.formulaCoordinateWorker = ' + JSON.stringify(worker.outputFiles[0].text) + ';\n'
+  + bundle.outputFiles[0].text).replace(/<\/script/gi, '<\\/script');
 const byVersion = head ? html.replace('<html lang="ja">', '<html lang="ja" data-revision="' + head + '" data-tree="' + tree + '">') : html;
 const portable = byVersion
   .replace('<link rel="stylesheet" href="./studio.css">', () => '<style>\n' + css + '\n</style>')
