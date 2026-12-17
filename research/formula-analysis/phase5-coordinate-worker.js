@@ -1,7 +1,10 @@
 import {evaluateFormula} from './engine.js';
+import {paintPreview,previewWidth,previewHeight} from './phase6-raster.js';
+
+let preview;
 
 self.onmessage = ({data}) => {
-  const {stamp, formula, duration, edit, buffer} = data;
+  const {stamp, formula, duration, edit, buffer, offscreen, view} = data;
   try {
     const started = performance.now();
     const frame = evaluateFormula(formula, stamp.time, {duration}, edit);
@@ -13,7 +16,13 @@ self.onmessage = ({data}) => {
       coordinates[index++] = x;
       coordinates[index++] = y;
     }
-    self.postMessage({stamp, coordinates, modelTime: frame.t, computationMs: performance.now() - started}, [output]);
+    const computationMs=performance.now()-started;
+    let pixels=null;
+    if (offscreen && typeof OffscreenCanvas==='function') {
+      preview??=new OffscreenCanvas(previewWidth,previewHeight).getContext('2d',{willReadFrequently:true});
+      if (preview) pixels=paintPreview(preview,frame,view);
+    }
+    self.postMessage({stamp, coordinates, modelTime: frame.t, computationMs,pixels}, pixels ? [output,pixels.buffer] : [output]);
   } catch (error) {
     self.postMessage({stamp, error: error.message});
   }

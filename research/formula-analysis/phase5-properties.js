@@ -144,6 +144,13 @@ function cassini(get) {
     property('光点と外周の距離積の差', product(marker) - target, 0, '作品座標単位²'),
     property('b − 焦点までの距離 a（負で二葉、正で連結）', level - half),
   ];
+  if (Math.abs(front.domain[0])<coordinateTolerance && Math.abs(front.domain[1]-Math.PI)<coordinateTolerance) {
+    const difference=level-half;
+    if (Math.abs(difference)>observationTolerance) observations.push(statement('連結性',difference<0
+      ? 'b<a。焦点を含む二つの連結成分。' : 'b>a。単一の閉じた輪郭。'));
+    else observations.push(property('接触閾値までのずれ',Math.abs(difference),0));
+    if (difference===0) observations.push(statement('交点特異性','b=a のレムニスケート。中心では四次式の勾配がゼロです。'));
+  }
   const foci = [[380 - half, 235], [380 + half, 235]];
   lines.push(...foci.map((point) => ({points: [point, marker], role: 'connection'})));
   return {observations, lines, markers: [...foci.map((point) => ({point, role: 'reference'})), {point: marker, role: 'connection'}], box: [118, 53, 524, 364]};
@@ -167,6 +174,42 @@ function solar(get) {
   return {observations, lines, markers: [{point: pole, role: 'reference'}, {point: measured, role: 'connection'}], box: [140, 35, 490, 405]};
 }
 
+function descent(get, work) {
+  const curve=get('cycloid'), line=get('chord');
+  const gold=get('cycloid-bead'), ice=get('chord-bead');
+  const position=(frame)=>[frame.effective.markerX,frame.effective.markerY];
+  const velocity=(frame)=>5.8/work.duration*Math.sqrt(116*frame.params.gravityScale/frame.params.scale);
+  const goldArrival=Math.PI/velocity(gold), iceArrival=Math.hypot(Math.PI,2)/velocity(ice);
+  const observations=[
+    property('軌道と直線の終点の差',equalCoordinates(modelPoint(curve,curve.domain[1]),modelPoint(line,line.domain[1])),0),
+    property('サイクロイドの到着予測時刻',goldArrival,undefined,'秒'),
+    property('直線の到着予測時刻',iceArrival,undefined,'秒'),
+    property('直線 − サイクロイドの到着差',iceArrival-goldArrival,undefined,'秒'),
+    property('サイクロイド上の粒と軌道の差',equalCoordinates(position(gold),modelPoint(curve,gold.effective.progress)),0),
+    property('直線上の粒と軌道の差',equalCoordinates(position(ice),modelPoint(line,ice.effective.progress)),0),
+  ];
+  return {observations,lines:[{id:curve.id,points:pointsOn(curve,96),role:'curve'},
+    {id:line.id,points:pointsOn(line,1),role:'reference'}],markers:[{point:position(gold),role:'connection'},
+      {point:position(ice),role:'reference'}],box:work.viewBox};
+}
+
+function navigation(get, work) {
+  const great=get('great-circle'), parallel=get('parallel'), ship=get('great-marker'), other=get('parallel-marker');
+  const position=(frame)=>[frame.effective.markerX,frame.effective.markerY];
+  const {latitude,halfLongitude}=great.params;
+  const {cartesianX,cartesianY,cartesianZ}=ship.effective;
+  const observations=[
+    property('大円弧の長さ（単位球）',2*Math.asin(Math.cos(latitude)*Math.sin(halfLongitude)),undefined,'球半径'),
+    property('緯線弧の長さ（単位球）',2*parallel.params.halfLongitude*Math.cos(parallel.params.latitude),undefined,'球半径'),
+    property('大円観測点の球半径',Math.hypot(cartesianX,cartesianY,cartesianZ),1,'無次元'),
+    property('大円の観測点と投影軌道の差',equalCoordinates(position(ship),modelPoint(great,ship.effective.progress)),0),
+    property('緯線の観測点と投影軌道の差',equalCoordinates(position(other),modelPoint(parallel,other.effective.progress)),0),
+  ];
+  return {observations,lines:[{id:great.id,points:pointsOn(great,96),role:'curve'},
+    {id:parallel.id,points:pointsOn(parallel,96),role:'reference'}],markers:[{point:position(ship),role:'connection'},
+      {point:position(other),role:'reference'}],box:work.viewBox};
+}
+
 export function observeProperties(work, edits, time, selection, direction = Math.PI / 2) {
   const formulas = new Map(work.formulas.map((formula) => [formula.id, formula]));
   const get = (suffix) => {
@@ -178,6 +221,8 @@ export function observeProperties(work, edits, time, selection, direction = Math
   if (work.id === 'constant-width-moon') return lunar(get, edits, direction);
   if (work.id === 'cassini-loom') return cassini(get);
   if (work.id === 'seasonal-shadow') return solar(get);
+  if (work.id === 'cycloid-race') return descent(get,work);
+  if (work.id === 'polar-crossing') return navigation(get,work);
   const formula = work.formulas.find(({id}) => id === selection) ?? work.formulas.find(({motion}) => motion.length);
   if (!formula) return {observations: [missing('数式観測', '動作式または対象の選択がありません')], lines: [], markers: [], box: work.viewBox};
   const frame = evaluateFormula(formula, time, work, edits[formula.id], false);

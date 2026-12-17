@@ -1,4 +1,6 @@
 import {evaluateFormula} from './engine.js';
+import {measureStart,measureEnd} from './phase6-timing.js';
+import {simplifyPolyline} from './phase6-lod.js';
 import {changedEdits, PickIndex} from './phase5-cache.js';
 import {timeDependent} from './phase5-metrics.js';
 import {createHybrid} from './hybrid.js';
@@ -35,7 +37,10 @@ function withinView([left, top, right, bottom], [x, y, w, h], padding) {
 }
 
 export function pathData(points, closed) {
-  return points.length ? 'M' + points.map(([x, y]) => number(x) + ' ' + number(y)).join('L') + (closed ? 'Z' : '') : '';
+  const start=measureStart();
+  const path=points.length ? 'M' + points.map(([x, y]) => number(x) + ' ' + number(y)).join('L') + (closed ? 'Z' : '') : '';
+  measureEnd('paths',start);
+  return path;
 }
 
 function drawGrid(grid, [x, y, w, h]) {
@@ -81,6 +86,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
   let visible = new Map();
   let index;
   let highlights = new Map();
+  let receipt;
   let previousWork, previousEdits, previousFullPaint;
   let preparedWork, ordered, entries, moving, dynamic, groups;
 
@@ -91,6 +97,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     visible = new Map();
     highlights = new Map();
     index = undefined;
+    receipt = undefined;
     selectionKey = '';
     previousWork = previousEdits = previousFullPaint = preparedWork = undefined;
     const paths = [];
@@ -104,7 +111,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
   }
 
   function render(work, {t, edits, graph, raw, selection, pins, solo, overlay, count, unit, view, dim, forceAll = false,
-    assembly = null, cull = false, renderer = 'svg', heat = null}) {
+    assembly = null, cull = false, renderer = 'svg', heat = null, stamp = null, detail = false}) {
     if (preparedWork !== work) {
       preparedWork = work;
       ordered = work.formulas.map((formula, index) => ({formula, index}));
@@ -116,8 +123,9 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     const key = JSON.stringify([view, graph]);
     const viewChanged = key !== viewKey;
     const active = overlay ? new Set([selection, ...pins]) : new Set([selection]);
+    const tolerance = detail ? .35 * Math.max(view[2] / Math.max(stage.clientWidth,1),view[3] / Math.max(stage.clientHeight,1)) : 0;
     const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim, Boolean(assembly), cull,
-      assembly?.key, cull ? key : null]);
+      assembly?.key, cull ? key : null,tolerance]);
     const appearanceChanged = appearance !== selectionKey;
     const sparse = renderer === 'svg' && !forceAll && !assembly && !heat?.size
       && previousWork === work && previousFullPaint
@@ -135,6 +143,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         updates.set(formula.id, {frame: {...frame, elements}, time: moment, edit: edits[formula.id], formula});
       }
     }
+    const svgStart=measureStart();
     if (viewChanged) {
       stage.setAttribute('viewBox', view.join(' '));
       stage.dataset.graph = graph;
@@ -160,13 +169,15 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         const node = nodes.get(formula.id)[i];
         const on = included && (!assembly || assembly.shown.has(element.id)) &&
           (!cull || withinView(raw ? element.rawExtent : element.screenExtent, view, (element.style.width ?? 1) + 3));
+        const sourcePoints=raw ? element.rawPoints : element.points;
+        const sampled = on && detail && !element.closed && element.style.fill === 'none' && !active.has(formula.id)
+          ? simplifyPolyline(sourcePoints,tolerance) : sourcePoints;
         if (updated || appearanceChanged) {
           node.style.display = on ? '' : 'none';
           if (on) {
-            const points = raw ? element.rawPoints : element.points;
             const style = element.style;
             applyAttributes(node, {
-              d: pathData(points, element.closed), fill: graph ? 'none' : style.fill,
+              d: pathData(sampled, element.closed), fill: graph ? 'none' : style.fill,
               stroke: graph ? colors[index % colors.length] : style.stroke,
               'stroke-width': graph ? 1.55 : style.width, opacity: selection && dim && !selected ? style.opacity * .49 : style.opacity,
             });
@@ -179,10 +190,9 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         }
         if (on) {
           if (surface && renderer !== 'svg' && !graph) raster.push(node);
-          const points = raw ? element.rawPoints : element.points;
           const box = raw ? element.rawExtent : element.screenExtent;
           if (formula.kind !== 'manual' && Number(node.getAttribute('opacity')) > 0) {
-            rows.push({formula, node, element, points, box});
+            rows.push({formula, node, element, points:sampled, box});
           }
           if (mark && formula.kind !== 'manual') highlighted.push(svg('path', {'data-heat': mark.category, d: node.getAttribute('d'),
             fill: 'none', stroke: mark.color, 'stroke-opacity': mark.opacity, 'stroke-width': 3.2, 'vector-effect': 'non-scaling-stroke'}));
@@ -194,9 +204,13 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
       if (highlighted.length) highlights.set(index, highlighted);
       else highlights.delete(index);
     }
+    measureEnd('svg',svgStart);
+    const indexStart=measureStart();
     if (index && sparse) for (const entry of candidates) index.set(entry.index, visible.get(entry.index));
+    measureEnd('index',indexStart);
     const activeRenderer = surface?.paint(graph ? 'svg' : renderer, view, raster) ?? 'svg';
     stage.dataset.renderer = activeRenderer;
+    receipt={stamp, renderer:activeRenderer};
     const layer = activeRenderer !== 'svg' ? '0' : '1';
     if (drawing.getAttribute('opacity') !== layer) drawing.setAttribute('opacity', layer);
     overlays.replaceChildren(...[...highlights.entries()].sort(([a], [b]) => a - b).flatMap(([, nodes]) => nodes));
@@ -215,8 +229,10 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     const radius = 8 / Math.max(.001, Math.hypot(matrix.a, matrix.b));
     const hits = new Map();
     if (!index) {
+      const indexStart=measureStart();
       index = new PickIndex();
       for (const [order, rows] of visible) index.set(order, rows);
+      measureEnd('index',indexStart);
     }
     for (const {formula, node, element, points, box} of index.query(p.x, p.y, radius)) {
       const width = Number(node.getAttribute('stroke-width'));
@@ -231,7 +247,10 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     }
     onSelect([...hits.keys()].reverse());
   });
-  return {reset, render, rendered(id) {
+  return {reset, render, readReceipt() {
+    if (!receipt || stage.dataset.renderer!==receipt.renderer) return undefined;
+    return {...receipt, raster: surface?.readSample?.()};
+  }, rendered(id) {
     return (nodes.get(id) ?? []).map((node) => ({id: node.dataset.element, path: node.getAttribute('d'),
       displayed: node.style.display !== 'none', opacity: Number(node.getAttribute('opacity'))}));
   }};

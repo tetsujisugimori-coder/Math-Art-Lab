@@ -21,7 +21,7 @@ function compositor(canvas) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  return (bitmap) => {
+  function draw(bitmap) {
     if (gl.isContextLost()) return false;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(program);
@@ -30,7 +30,14 @@ function compositor(canvas) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return gl.getError() === gl.NO_ERROR;
-  };
+  }
+  function read(bitmap,x,y) {
+    if (!draw(bitmap)) return null;
+    const pixel=new Uint8Array(4);
+    gl.readPixels(x,canvas.height-1-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+    return gl.getError()===gl.NO_ERROR ? [...pixel] : null;
+  }
+  return {draw,read};
 }
 
 export function createHybrid(stage) {
@@ -50,6 +57,7 @@ export function createHybrid(stage) {
   let gpu;
   let paths = new WeakMap();
   let last;
+  let actual='svg';
 
   function resize(item, width, height) {
     if (item.width !== width) item.width = width;
@@ -69,8 +77,9 @@ export function createHybrid(stage) {
     last = {kind, view, nodes};
     if (kind === 'svg' || !context || typeof Path2D === 'undefined') {
       canvas.hidden = target.hidden = true;
-      return 'svg';
+      return actual='svg';
     }
+    const canvasStart=measureStart();
     const ratio = Math.min(2, globalThis.devicePixelRatio || 1);
     const width = Math.max(1, Math.round(stage.clientWidth * ratio));
     const height = Math.max(1, Math.round(stage.clientHeight * ratio));
@@ -97,7 +106,7 @@ export function createHybrid(stage) {
       const stroke = node.getAttribute('stroke');
       const lineWidth = Number(node.getAttribute('stroke-width'));
       if (opacity < 1 && fill !== 'none' && stroke !== 'none' && lineWidth > 0) {
-        if (!group) { canvas.hidden = target.hidden = true; return 'svg'; }
+        if (!group) { canvas.hidden = target.hidden = true; measureEnd('canvas',canvasStart); return actual='svg'; }
         const bounds = node.getBBox();
         const pad = lineWidth * scale / 2 + 2;
         const left = Math.max(0, Math.floor(bounds.x * scale + offsetX - pad));
@@ -121,19 +130,22 @@ export function createHybrid(stage) {
         drawPath(context, cached.path, fill, stroke, lineWidth);
       }
     }
+    measureEnd('canvas',canvasStart);
     let accelerated = false;
     if (kind === 'webgl') {
+      const webglStart=measureStart();
       try {
         resize(target, width, height);
         gpu ??= compositor(target);
-        accelerated = gpu?.(canvas) === true;
+        accelerated = gpu?.draw(canvas) === true;
       } catch {
         accelerated = false;
       }
+      measureEnd('webgl',webglStart);
     }
     target.hidden = !accelerated;
     canvas.hidden = accelerated;
-    return accelerated ? 'webgl-svg' : 'canvas-svg';
+    return actual=accelerated ? 'webgl-svg' : 'canvas-svg';
   }
 
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
@@ -147,5 +159,15 @@ export function createHybrid(stage) {
     gpu = undefined;
     if (last) stage.dataset.renderer = paint(last.kind, last.view, last.nodes);
   });
-  return {paint, reset: () => { paths = new WeakMap(); last = undefined; }};
+  return {paint, readSample() {
+    if (!last || actual==='svg' || !context) return null;
+    const x=Math.floor(canvas.width/2),y=Math.floor(canvas.height/2);
+    try {
+      const rgba=[...context.getImageData(x,y,1,1).data];
+      const screen=actual==='webgl-svg' ? gpu?.read(canvas,x,y) : null;
+      return {route:actual, xy:[x,y], rgba, webgl:screen ?? null};
+    } catch { return null; }
+  }, reset: () => { paths = new WeakMap(); last = undefined; actual='svg'; }};
 }
+import {measureStart,measureEnd} from './phase6-timing.js';
+
