@@ -31,11 +31,13 @@ function compositor(canvas) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return gl.getError() === gl.NO_ERROR;
   }
-  function read(bitmap,x,y) {
+  function read(bitmap,positions) {
     if (!draw(bitmap)) return null;
     const pixel=new Uint8Array(4);
-    gl.readPixels(x,canvas.height-1-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
-    return gl.getError()===gl.NO_ERROR ? [...pixel] : null;
+    return positions.map(([x,y]) => {
+      gl.readPixels(x,canvas.height-1-y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+      return gl.getError()===gl.NO_ERROR ? [...pixel] : null;
+    });
   }
   return {draw,read};
 }
@@ -161,11 +163,13 @@ export function createHybrid(stage) {
   });
   return {paint, readSample() {
     if (!last || actual==='svg' || !context) return null;
-    const x=Math.floor(canvas.width/2),y=Math.floor(canvas.height/2);
+    const positions=[.25,.5,.75].flatMap((y)=>[.25,.5,.75].map((x)=>[
+      Math.floor(canvas.width*x),Math.floor(canvas.height*y),
+    ]));
     try {
-      const rgba=[...context.getImageData(x,y,1,1).data];
-      const screen=actual==='webgl-svg' ? gpu?.read(canvas,x,y) : null;
-      return {route:actual, xy:[x,y], rgba, webgl:screen ?? null};
+      const screen=actual==='webgl-svg' ? gpu?.read(canvas,positions) : null;
+      const samples=positions.map((xy,index)=>({xy,rgba:[...context.getImageData(...xy,1,1).data],webgl:screen?.[index]??null}));
+      return {route:actual,...samples[4],samples};
     } catch { return null; }
   }, reset: () => { paths = new WeakMap(); last = undefined; actual='svg'; }};
 }

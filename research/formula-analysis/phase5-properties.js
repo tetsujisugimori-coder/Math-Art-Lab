@@ -210,12 +210,55 @@ function navigation(get, work) {
       {point:position(other),role:'reference'}],box:work.viewBox};
 }
 
+function ruledGlass(get, work) {
+  const blue = get('line-a'), copper = get('line-b'), marker = get('witness');
+  const {worldX, worldY, worldZ, markerX, markerY, yaw} = marker.effective;
+  const {waist, verticalScale} = marker.params;
+  const meet = worldZ / verticalScale;
+  const point = [markerX, markerY];
+  const inside = [blue, copper].every(({domain}) => domain[0] <= meet && meet <= domain[1]);
+  const common = [blue, copper].every((frame) => frame.params.waist === waist
+    && frame.params.verticalScale === verticalScale && frame.effective.yaw === yaw);
+  return {box: work.viewBox,
+    lines: [blue, copper].map((frame)=>({id:frame.id, points:pointsOn(frame,1), role:'curve'})),
+    markers: [{point, role:'connection'}],
+    observations: [
+      property('双曲面の方程式 (X²+Y²)/a²−Z²/c²', (worldX ** 2 + worldY ** 2) / waist ** 2 - meet ** 2, 1, '無次元'),
+      property('見る角度', yaw, undefined, 'rad'),
+      inside ? property('光点から青・銅の母線への最大座標差',
+        Math.max(equalCoordinates(point, modelPoint(blue, meet)), equalCoordinates(point, modelPoint(copper, meet))), 0)
+        : missing('光点から青・銅の母線への最大座標差', '交点が編集後の描画区間外です'),
+      inside && common ? statement('同じ曲面点を通る二母線', '一次式の母線は v = tan(0.57) で交わります。共通係数と投影が適用された実数モデルの結論です。')
+        : missing('同じ曲面点を通る二母線', '母線の定義域または係数・視点の共有条件が外れています'),
+    ],
+  };
+}
+
+function latticeSail(get, work) {
+  const frame = get('sail', true);
+  const outline = frame.elements[0].points;
+  const next = (index) => outline[(index + 1) % outline.length];
+  const area = Math.abs(outline.reduce((sum, [x,y], index) => sum + x * next(index)[1] - y * next(index)[0], 0)) / (2 * 22 ** 2);
+  const [a, b, c, d] = frame.parent;
+  const {shear, areaCells, interiorCount, boundaryCount} = frame.effective;
+  return {box: work.viewBox, lines: [{id:frame.id, points:[...outline,outline[0]], role:'curve'}], markers: [],
+    observations: [
+      property('描画座標から求めた帆の面積', area, areaCells, '格子面積'),
+      property('剪断変換の行列式', a*d-b*c, 1, '無次元'),
+      property('剪断係数 k', shear, undefined, '無次元'),
+      statement('帆の面積保存', '線形部分は剪断行列で、任意の実数 k に対して行列式が1。平行移動を加えても面積は一定です。'),
+      Math.abs(Math.round(shear)-shear) < 1e-10
+        ? statement('整数剪断への近さと格子点', '丸め表示では整数の近くです。厳密に整数なら整数逆行列があり、境界 '+boundaryCount+' 点・内部 '+interiorCount+' 点を全単射で保ちます。')
+        : missing('整数剪断と固定格子点', '現在の係数は非整数です。追跡点は動きますが、固定格子の点数は未判定です。'),
+    ]};
+}
+
 export function observeProperties(work, edits, time, selection, direction = Math.PI / 2) {
   const formulas = new Map(work.formulas.map((formula) => [formula.id, formula]));
-  const get = (suffix) => {
+  const get = (suffix, includePoints=false) => {
     const formula = formulas.get(work.id + '-' + suffix);
     if (!formula) return undefined;
-    return evaluateFormula(formula, time, work, edits[formula.id], false);
+    return evaluateFormula(formula, time, work, edits[formula.id], includePoints);
   };
   if (work.id === 'twilight-catenary') return bridge(get, edits);
   if (work.id === 'constant-width-moon') return lunar(get, edits, direction);
@@ -223,6 +266,8 @@ export function observeProperties(work, edits, time, selection, direction = Math
   if (work.id === 'seasonal-shadow') return solar(get);
   if (work.id === 'cycloid-race') return descent(get,work);
   if (work.id === 'polar-crossing') return navigation(get,work);
+  if (work.id === 'ruled-glass') return ruledGlass(get,work);
+  if (work.id === 'lattice-sail') return latticeSail(get,work);
   const formula = work.formulas.find(({id}) => id === selection) ?? work.formulas.find(({motion}) => motion.length);
   if (!formula) return {observations: [missing('数式観測', '動作式または対象の選択がありません')], lines: [], markers: [], box: work.viewBox};
   const frame = evaluateFormula(formula, time, work, edits[formula.id], false);

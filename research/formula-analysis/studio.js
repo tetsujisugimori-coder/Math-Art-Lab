@@ -7,6 +7,9 @@ import {originalWorks} from './original-works.js';
 import {phase4Works} from './phase4-works.js';
 import {phase5Works} from './phase5-works.js';
 import {phase6Works} from './phase6-works.js';
+import {phase7Artworks} from './phase7-artworks.js';
+import {installProofLab} from './phase7-proof-lab.js';
+import {replayWorker} from './phase7-replay-client.js';
 import {Journal, historyBytes} from './history.js';
 import {assemblyFrame, assemblySteps, dependencies} from './presentation.js';
 import {effectSpec} from './model-identity.js';
@@ -24,7 +27,7 @@ import {measureStart,measureEnd} from './phase6-timing.js';
 import {paintPreview,rasterDifference,previewWidth,previewHeight} from './phase6-raster.js';
 import {changedEdits} from './phase5-cache.js';
 
-const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works];
+const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works, ...phase7Artworks];
 
 const $ = (id) => document.getElementById(id);
 const frameSize = 1 / 30;
@@ -46,6 +49,7 @@ const ui = {work: works[0], mode: 'analysis', graph: false, time: 0, previous: 0
 const streams = new FrameStreams();
 const workerDiagnostics = createWorkerDiagnostics();
 const workerCoordinates = coordinateResearch();
+const parallelReplay = replayWorker();
 const timelines = new Map();
 let lastAnalysisWall = -Infinity;
 let comparisonStamp;
@@ -98,7 +102,7 @@ const selected = () => formulas.get(ui.selection);
 const observationLabels = {proven: '数学的に保証済み', sampled: '数値観測', tolerance: '許容誤差内', broken: '不成立', unobserved: '未観測・未証明'};
 const propertyStyles = {curve: '#314f51', connection: '#a33a21', reference: '#62418a', tangent: '#005d32'};
 const focusFormulas = {'twilight-catenary': 'main-cable', 'constant-width-moon': 'outline', 'cassini-loom': 'front', 'seasonal-shadow': 'yearline',
-  'cycloid-race':'cycloid','polar-crossing':'great-circle'};
+  'cycloid-race':'cycloid','polar-crossing':'great-circle','ruled-glass':'witness','lattice-sail':'sail'};
 
 const frameStamp = (generation=editGeneration) => ({artwork:ui.work.id,model:ui.journal.model,generation,
   drawingTime:ui.time,equationTime:timeOfWork()});
@@ -338,6 +342,7 @@ function setPanel(name) {
 }
 
 function selectFormula(id, fromStage = false) {
+  if (ui.selection !== id) $('worker-replay-caption').hidden = $('worker-replay-preview').hidden = true;
   if (!formulas.has(id)) return;
   if (id !== ui.selection && $('coordinate-worker-status').textContent) invalidateWorker();
   ui.selection = id;
@@ -498,19 +503,28 @@ function renderSecondary(edition) {
     dim: false, cull: true, assembly: assembling ? assemblyFrame(original ? baseBuildSteps : buildSteps, pos, false) : null});
 }
 
-function renderStage() {
+function renderStage(frames) {
   const raw = $('assembly-space').value === 'raw';
   const pan = camera(ui.time);
   const view = ui.view ?? (raw ? ui.work.rawViewBox ?? [-180, -140, 940, 610] : workDimensions());
   const edition = ui.category === 'cloud' && ui.work.id === 'fuji' ? cloudWork : ui.work;
   const pos = Number($('build-position').value);
-  stage.render(edition, {t: timeOfWork(), edits: ui.edits, graph: ui.graph || raw, raw, selection: ui.selection,
+  const used = stage.render(edition, {t: timeOfWork(), edits: ui.edits, graph: ui.graph || raw, raw, selection: ui.selection,
     pins: ui.pins, solo: ui.mode !== 'view' && $('solo').checked, overlay: ui.mode !== 'view' && $('overlay').checked,
     count: ['view', 'compare', 'build'].includes(ui.mode) ? Infinity : Number($('assembly-count').value), unit: $('assembly-unit').value,
     view: [view[0] + pan[0], view[1] + pan[1], view[2], view[3]], dim: !['view', 'build'].includes(ui.mode), cull: true,
     assembly: ui.mode === 'build' ? assemblyFrame(buildSteps, pos) : null,
     renderer: $('renderer').value, heat: ui.mode === 'motion' ? heatMarks : null,stamp:frameStamp(),
-    detail:$('display-detail').checked});
+    detail:$('display-detail').checked, frames: frames instanceof Map ? frames : undefined, trace: $('display-work').checked});
+  $('display-work-status').hidden = !used;
+  if (used) {
+    const paintOnly = used.painted.length - used.evaluated.length;
+    const edited = used.edited.slice(0, 6).join('、');
+    $('display-work-status').textContent = '再計算 ' + used.evaluated.length + ' 式（Worker ' + used.workerValues
+      + '） · 描画判定のみ ' + paintOnly + ' · 据え置き ' + (used.model - used.painted.length)
+      + (edited ? ' · 変更対象 ' + edited : '');
+    $('display-work-status').title = '再計算 ' + used.evaluated.slice(0, 50).join('、') + ' · 描画判定 ' + used.painted.slice(0, 50).join('、');
+  }
   const filter = ui.category === 'light' || effectEnabled ? 'brightness(' + (effectEnabled ? 1.10 : lightLevel(ui.time)) + ') saturate(1.12)' : '';
   $('stage').style.filter = filter;
   $('stage').parentElement.style.setProperty('--stage-filter', filter || 'none');
@@ -970,12 +984,12 @@ function renderTracks() {
   }));
 }
 
-function setTime(t, record = false) {
+function setTime(t, record = false, frames) {
   const previous = ui.time;
   ui.previous = previous;
   ui.time = clampTime(t);
   try {
-    renderStage();
+    renderStage(frames);
   } catch (error) {
     ui.time = previous;
     $('time').value = previous;
@@ -1008,7 +1022,7 @@ function playFrame(ms) {
   }
   const step = 1 / streamRates[$('stream-mode').value].draw;
   const index = Math.floor(((ms - ui.lastFrame + 1) / 1000) / step);
-  if (index === ui.sampleIndex) {
+  if (index === ui.sampleIndex || parallelReplay.busy()) {
     ui.pendingFrame = requestAnimationFrame(playFrame);
     return;
   }
@@ -1016,21 +1030,61 @@ function playFrame(ms) {
   ui.sampleIndex = index;
   const end = ui.work.duration;
   const next = ui.time + elapsed;
-  if (next >= end) {
-    addHistory(ui.trackClock, end);
-    if (!ui.work.loop) { setTime(end); pause(); return; }
-    ui.trackClock = 0;
+  const target = next >= end ? (ui.work.loop ? next % end : end) : next;
+  const finish = (frames) => {
+    if (!ui.playing) return;
+    if (next >= end && !ui.work.loop) {
+      addHistory(ui.trackClock, end);
+      if (setTime(end, false, frames)) pause();
+      return;
+    }
+    if (next >= end) {
+      addHistory(ui.trackClock, end);
+      ui.trackClock = 0;
+    }
+    if (!setTime(target, false, frames)) return;
+    if (ui.time - ui.trackClock >= .15) {
+      addHistory(ui.trackClock, ui.time);
+      ui.trackClock = ui.time;
+    }
+    ui.pendingFrame = requestAnimationFrame(playFrame);
+  };
+  if ($('worker-replay').checked && !ui.workerFailed && ui.category === 'art' && !ui.work.id.startsWith('synthetic-')) {
+    const generation = editGeneration;
+    const work = ui.work;
+    const edits = ui.edits;
+    const preview = $('worker-replay-preview');
+    const id = ui.selection;
+    const raster = id && $('worker-replay-pixels').checked && ms - ui.previewAt >= 100
+      ? {id,view:ui.view ?? work.viewBox} : undefined;
+    if (raster) ui.previewAt = ms;
+    parallelReplay.request(work, edits, target, raster, ({frames, elapsed: evaluationMs, reason, pixels}) => {
+      if (generation !== editGeneration || work !== ui.work || edits !== ui.edits || !ui.playing) return;
+      $('worker-replay-status').dataset.result = reason ? 'fallback' : 'worker';
+      $('worker-replay-status').textContent = reason ? '同期へ復帰 · ' + reason
+        : 'Worker座標 ' + frames.size + ' 式 · ' + evaluationMs.toFixed(2) + ' ms';
+      if (raster && id === ui.selection && $('worker-replay-pixels').checked) {
+        const context = pixels && preview.getContext('2d');
+        preview.hidden = !context;
+        preview.dataset.observation = context ? 'observed' : 'unobserved';
+        const caption = $('worker-replay-caption');
+        caption.hidden = false;
+        caption.textContent = context ? '選択式 ' + id + ' · 採取 ' + second(target) + ' · Workerの別描画'
+          : '選択式のOffscreenCanvas画素は未観測';
+        if (context) context.putImageData(new ImageData(pixels,previewWidth,previewHeight),0,0);
+      }
+      if (reason) ui.workerFailed = true;
+      finish(frames);
+    });
+    return;
   }
-  if (!setTime(next >= end ? next % end : next)) return;
-  if (ui.time - ui.trackClock >= .15) {
-    addHistory(ui.trackClock, ui.time);
-    ui.trackClock = ui.time;
-  }
-  ui.pendingFrame = requestAnimationFrame(playFrame);
+  finish();
 }
 
 function pause(record = true) {
   const active = ui.playing;
+  parallelReplay.cancel();
+  $('worker-replay-caption').hidden = $('worker-replay-preview').hidden = true;
   if (active && record) addHistory(ui.trackClock, ui.time);
   ui.playing = false;
   if (ui.pendingFrame !== null) cancelAnimationFrame(ui.pendingFrame);
@@ -1045,6 +1099,10 @@ function start() {
   if (ui.playing) return;
   if (ui.time >= ui.work.duration) setTime(0);
   ui.playing = true;
+  ui.workerFailed = false;
+  ui.previewAt = -Infinity;
+  $('worker-replay-status').textContent = '';
+  delete $('worker-replay-status').dataset.result;
   $('play').disabled = true;
   $('pause').disabled = false;
   ui.pendingFrame = requestAnimationFrame(playFrame);
@@ -1361,8 +1419,10 @@ function renderForecast() {
     renderReadings.push(element('p',text+' '+(receipt.reason??''),{'data-render-observation':receipt.renderer??'unobserved'}));
     if (receipt.raster) {
       const {xy,rgba,webgl}=receipt.raster;
+      if (receipt.sampleCount>1) renderReadings.push(element('p','3×3の観測格子。中央の値を以下に表示します。'));
       renderReadings.push(element('p','採取画素 ('+xy.join(', ')+') ／ Canvas RGBA ['+rgba.join(', ')+']'
-        +(webgl ? ' ／ WebGL RGBA ['+webgl.join(', ')+'] ／ 最大チャンネル差 '+receipt.pixelError
+        +(webgl ? ' ／ WebGL RGBA ['+webgl.join(', ')+']' : '')
+        +(typeof receipt.pixelMatch==='boolean' ? ' ／ 最大チャンネル差 '+receipt.pixelError
           +' ／ '+(receipt.pixelMatch?'許容誤差内':'不一致') : '')));
     }
   }
@@ -1555,7 +1615,17 @@ controls.append(...researchOptions.map((option) => option.cloneNode(true)));
 $('research-count').append(...researchOptions);
 picker.append(controls);
 picker.addEventListener('change', () => changeWork(picker.value));
-$('featured-works').append(...phase6Works.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
+$('featured-works').append(...phase7Artworks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
+installProofLab();
+$('proof-entrance').addEventListener('click', (event) => {
+  event.preventDefault();
+  selectWorkshop('analysis');
+  setPanel('stage');
+  const proof = $('proof-lab');
+  proof.open = true;
+  proof.scrollIntoView({block: 'nearest'});
+  $('proof-case').focus({preventScroll: true});
+});
 $('open-synthetic').addEventListener('click', () => {
   controls.hidden = false;
   picker.value = $('research-count').value;
@@ -1639,7 +1709,7 @@ $('property-export').addEventListener('click', () => {
   const scope=focusFormulas[ui.work.id] ? 'artwork' : 'formula';
   const ids=[...new Set(observation.current.lines.flatMap(({id})=>id ? [id] : []))];
   const packet=$('property-legacy').checked ? payload : {version:'math-art-scouter/2',specification:'math-art-properties/1',
-    edition:{head,tree,distribution:'formula-analysis-phase6-'+head.slice(0,12)},
+    edition:{head,tree,distribution:'formula-analysis-phase7-'+head.slice(0,12)},
     sequence:++sequence,frame:frameStamp(),observationTime:observation.time,observedAt:observation.observedAt,renderer:$('stage').dataset.renderer,
     presentation:{condition:ui.category,viewBox:$('stage').getAttribute('viewBox')?.split(' ').map(Number),
       graph:ui.graph,dpr:devicePixelRatio,detailed:$('display-detail').checked,
@@ -1650,7 +1720,7 @@ $('property-export').addEventListener('click', () => {
       effective:payload.effective},comparison:payload.comparison,coordinates:observation.current.lines,
     readings:observation.current.observations.map((row)=>({...row,scope,formulaId:scope==='formula'?formula?.id??null:null,
       route:row.status==='proven'?'closed-form':'model-coordinates',
-      evidence:'docs/formula-analysis-phase6/implementation.md'}))};
+      evidence:'docs/formula-analysis-phase7/implementation.md'}))};
   $('property-panel').dispatchEvent(new CustomEvent('math-art-observation', {detail: packet, bubbles: true}));
   download(ui.work.id + '-scouter.json', JSON.stringify(packet, null, 2));
 });
@@ -1795,8 +1865,11 @@ $('motion-case').addEventListener('change', () => {
   streams.reset(); comparisonStamp = undefined;
   renderStage(); refreshComparison(true); renderList(); renderTree(); renderTracks(); renderHistory();
 });
-$('renderer').addEventListener('change', renderStage);
-$('display-detail').addEventListener('change', renderStage);
+$('renderer').addEventListener('change', () => renderStage());
+$('display-detail').addEventListener('change', () => renderStage());
+$('display-work').addEventListener('change', () => renderStage());
+$('worker-replay').addEventListener('change', () => pause());
+$('worker-replay-pixels').addEventListener('change', () => pause());
 $('stream-mode').addEventListener('change', () => { pause(); refreshComparison(true); });
 $('toggle-effect').addEventListener('click', () => {
   effectEnabled = !effectEnabled;
@@ -1818,5 +1891,5 @@ for (const [button, input] of [['set-a', 'time-a'], ['set-b', 'time-b']]) $(butt
   $('compare-mode').value = 'ab';
   refreshComparison(true);
 });
-if (document.documentElement.dataset.revision) $('edition').textContent = '第6次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
+if (document.documentElement.dataset.revision) $('edition').textContent = '第7次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
 changeWork(works[0].id);

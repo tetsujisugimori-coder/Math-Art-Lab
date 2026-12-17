@@ -1,10 +1,10 @@
 import {validateScouter} from '../../research/formula-analysis/phase6-observation.js';
 
-// The host supplies expectedContext from the live model; it does not use the incoming packet as authority.
+// The host supplies a complete reference observation computed independently of the received packet.
 export function connectScouter(runtime) {
   let sequence=-1;
-  function receive(packet,expectedContext,pick) {
-    const checked=validateScouter(packet,expectedContext,sequence);
+  function receive(packet,reference,pick) {
+    const checked=validateScouter(packet,reference,sequence);
     if (!checked.accepted) return checked;
     const row=checked.readings.find(({name,value})=>name===pick && Number.isFinite(value));
     if (!row || !packet.presentation.selectedVisible || packet.presentation.assembly!=='whole') {
@@ -19,7 +19,7 @@ export function connectScouter(runtime) {
       payload:{value:row.value,unit:row.unit,source:'Math-Art-Lab '+packet.edition.head.slice(0,12)+' '+row.route}});
     if (!result.ok) return {accepted:false,reason:result.reason};
     sequence=packet.sequence;
-    return {accepted:true,snapshot:runtime.snapshot()};
+    return {accepted:true,snapshot:runtime.snapshot(),reading:row};
   }
   return {receive};
 }
