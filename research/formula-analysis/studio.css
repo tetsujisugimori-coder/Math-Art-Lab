@@ -261,3 +261,30 @@ footer { color: var(--muted); font-size: .7rem; padding: 1rem 0 1.3rem; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
+
+/* Formula observation lab */
+#proof-lab { container-type: inline-size; }
+#proof-lab-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+#proof-lab-form label { display: grid; align-content: start; gap: .2rem; min-width: 0; }
+#proof-lab-form input, #proof-lab-form select { width: 100%; min-width: 0; }
+#proof-entrance { display: inline-flex; align-items: center; padding: .35rem .65rem; color: inherit; text-underline-offset: .2em; }
+.proof-formula { font-family: ui-monospace, monospace; overflow-wrap: anywhere; margin-block-end: .25rem; }
+#proof-status:empty { display: none; }
+#proof-graph { width: 100%; background: #f2f7f4; border: 1px solid #b5c9c3; border-radius: .5rem; }
+.proof-grid { fill: none; stroke: #b1c8bf; stroke-width: 1; }
+.proof-guide { fill: none; stroke: #1b5549; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.proof-regular { fill: #a54925; }
+.proof-adaptive { fill: none; stroke: #145680; stroke-width: 1.5; }
+.proof-key { display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .85em; }
+.proof-findings { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.proof-findings div { padding: .55rem .65rem; border: 1px solid #b5c9c3; border-radius: .45rem; }
+.proof-findings dt { font-weight: bold; }
+.proof-findings dd { margin: .25rem 0 0; }
+#worker-replay-preview { max-inline-size: 100%; block-size: auto; background: #eef3f0; border: 1px solid #b5c9c3; }
+@container (max-width: 410px) {
+  #proof-lab-form, .proof-findings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 260px) {
+  #proof-lab-form, .proof-findings { grid-template-columns: minmax(0, 1fr); }
+}
+

@@ -37,6 +37,7 @@
         <button type="button" data-entrance="build">制作を観る</button><button type="button" data-entrance="guide">数学を学ぶ</button>
         <button type="button" data-entrance="properties">数学的性質を観測</button>
         <button type="button" data-entrance="lab">描画技術を比較</button>
+        <a id="proof-entrance" href="#proof-lab">数学的保証と反例</a>
       </nav>
     </section>
     <details id="research-panel" class="panel research-panel">
@@ -122,6 +123,13 @@
           <div class="assembly-content">
             <label>描画 <select id="renderer"><option value="svg">SVG</option><option value="canvas">Canvas＋SVG</option><option value="webgl">WebGL合成＋SVG（試作）</option></select></label>
             <label><input id="display-detail" type="checkbox"> 線の詳細度を調整（実験）</label>
+            <label><input id="worker-replay" type="checkbox"> Workerで座標を並行計算（実験）</label>
+            <label><input id="worker-replay-pixels" type="checkbox"> 選択式をOffscreenCanvasでも描画</label>
+            <output id="worker-replay-status"></output>
+            <canvas id="worker-replay-preview" width="320" height="200" aria-label="再生中の選択式のWorker描画" hidden></canvas>
+            <output id="worker-replay-caption" hidden></output>
+            <label><input id="display-work" type="checkbox"> 再計算の内訳を表示</label>
+            <output id="display-work-status" hidden></output>
             <label>更新 <select id="stream-mode"><option value="coupled">描画30／解析30 Hz</option><option value="split30">描画60／解析30 Hz</option><option value="split10">描画60／解析10 Hz</option><option value="focus" selected>描画60／解析10 Hz＋選択優先</option></select></label>
             <button id="toggle-effect" type="button" aria-pressed="false">照明を重ねる</button>
             <output id="renderer-status" class="hint"></output><output id="stream-status" class="hint"></output>
@@ -141,6 +149,29 @@
             <label>文字 <input id="window-size" type="range" min="12" max="20" value="14"></label>
             <label>不透明度 <input id="window-opacity" type="range" min=".55" max="1" step=".05" value=".95"></label>
           </div>
+        </details>
+        <details id="proof-lab" class="assembly" aria-labelledby="proof-title">
+          <summary id="proof-title">数学的保証・反例観測工房</summary>
+          <p id="proof-prompt"></p>
+          <form id="proof-lab-form">
+            <label>反例と証明 <select id="proof-case"></select></label>
+            <label><span id="proof-coefficient">係数</span> <input id="proof-k" type="number"></label>
+            <label>区間の下端 <input id="proof-a" type="number" min="-1" max="2" step="any" value="0"></label>
+            <label>区間の上端 <input id="proof-b" type="number" min="-1" max="2" step="any" value="1"></label>
+            <label>標本数 <input id="proof-count" type="number" min="5" max="257" value="97"></label>
+            <label>標本配置 <select id="proof-placement"><option value="endpoints">端点を含む等間隔</option><option value="midpoint">各区間の中央</option></select></label>
+          </form>
+          <p id="proof-formula" class="proof-formula"></p>
+          <p id="proof-status" role="status"></p>
+          <svg id="proof-graph" viewBox="0 0 640 240" role="img" aria-label="数式曲線と等間隔・適応の標本位置"></svg>
+          <p class="proof-key"><span>濃緑線 曲線の描画用標本</span><span>橙点 等間隔</span><span>青輪 適応探索</span></p>
+          <dl class="proof-findings">
+            <div><dt>有限観測</dt><dd id="proof-finite"></dd></div>
+            <div><dt>数値探索</dt><dd id="proof-search"></dd></div>
+            <div><dt>保証付き区間</dt><dd id="proof-range"></dd></div>
+            <div><dt>数学的証明</dt><dd id="proof-conclusion"></dd></div>
+          </dl>
+          <details><summary>計算の条件</summary><p>適応探索は観測値の変動と区間長で再分割します。見落としを除外する手法ではありません。証明は実数としての式と選択区間に適用します。グラフは表示範囲外を省き、丸め誤差や画素誤差は保証に含みません。</p></details>
         </details>
         <details id="property-panel" class="assembly">
           <summary>数学的性質の観測</summary>
@@ -244,7 +275,7 @@
         <details><summary>編集・動作履歴</summary><div class="edit-actions"><button type="button" data-action="save-history">履歴JSONを保存</button></div><ol id="history"></ol></details>
       </div>
     </section>
-    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第3次開発 · 設定 v1／履歴 v3</span></footer>
+    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第7次 研究版 · 観測 v2／履歴 v3／制作順 v1</span></footer>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
   <script type="module" src="./studio.js"></script>

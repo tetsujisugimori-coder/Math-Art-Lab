@@ -111,7 +111,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
   }
 
   function render(work, {t, edits, graph, raw, selection, pins, solo, overlay, count, unit, view, dim, forceAll = false,
-    assembly = null, cull = false, renderer = 'svg', heat = null, stamp = null, detail = false}) {
+    assembly = null, cull = false, renderer = 'svg', heat = null, stamp = null, detail = false, frames, trace = false}) {
     if (preparedWork !== work) {
       preparedWork = work;
       ordered = work.formulas.map((formula, index) => ({formula, index}));
@@ -123,6 +123,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     const key = JSON.stringify([view, graph]);
     const viewChanged = key !== viewKey;
     const active = overlay ? new Set([selection, ...pins]) : new Set([selection]);
+    const preserve = work.id === 'ruled-glass' || work.id === 'lattice-sail';
     const tolerance = detail ? .35 * Math.max(view[2] / Math.max(stage.clientWidth,1),view[3] / Math.max(stage.clientHeight,1)) : 0;
     const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim, Boolean(assembly), cull,
       assembly?.key, cull ? key : null,tolerance]);
@@ -138,7 +139,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
       const old = cache.get(formula.id);
       const moment = dynamic.has(formula.id) ? t : 0;
       if (forceAll || !old || old.formula !== formula || old.time !== moment || old.edit !== edits[formula.id]) {
-        const frame = evaluateFormula(formula, t, work, edits[formula.id]);
+        const frame = frames?.get(formula.id) ?? evaluateFormula(formula, t, work, edits[formula.id]);
         const elements = frame.elements.map((item) => ({...item, screenExtent: extent(item.points), rawExtent: extent(item.rawPoints)}));
         updates.set(formula.id, {frame: {...frame, elements}, time: moment, edit: edits[formula.id], formula});
       }
@@ -170,7 +171,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         const on = included && (!assembly || assembly.shown.has(element.id)) &&
           (!cull || withinView(raw ? element.rawExtent : element.screenExtent, view, (element.style.width ?? 1) + 3));
         const sourcePoints=raw ? element.rawPoints : element.points;
-        const sampled = on && detail && !element.closed && element.style.fill === 'none' && !active.has(formula.id)
+        const sampled = on && detail && !element.closed && element.style.fill === 'none' && !active.has(formula.id) && !preserve
           ? simplifyPolyline(sourcePoints,tolerance) : sourcePoints;
         if (updated || appearanceChanged) {
           node.style.display = on ? '' : 'none';
@@ -192,7 +193,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
           if (surface && renderer !== 'svg' && !graph) raster.push(node);
           const box = raw ? element.rawExtent : element.screenExtent;
           if (formula.kind !== 'manual' && Number(node.getAttribute('opacity')) > 0) {
-            rows.push({formula, node, element, points:sampled, box});
+            rows.push({formula, node, element, points:sourcePoints, box});
           }
           if (mark && formula.kind !== 'manual') highlighted.push(svg('path', {'data-heat': mark.category, d: node.getAttribute('d'),
             fill: 'none', stroke: mark.color, 'stroke-opacity': mark.opacity, 'stroke-width': 3.2, 'vector-effect': 'non-scaling-stroke'}));
@@ -217,6 +218,13 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     previousWork = work;
     previousEdits = edits;
     previousFullPaint = renderer === 'svg' && !heat?.size;
+    if (trace) return {
+      model: work.formulas.length,
+      evaluated: [...updates.keys()],
+      painted: candidates.map(({formula}) => formula.id),
+      edited: affected,
+      workerValues: frames ? [...updates.keys()].filter((id) => frames.has(id)).length : 0,
+    };
   }
 
   stage.addEventListener('click', (event) => {

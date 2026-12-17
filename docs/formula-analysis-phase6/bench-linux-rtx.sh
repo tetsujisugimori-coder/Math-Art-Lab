@@ -23,18 +23,8 @@ if ! grep -Eq '^NVIDIA GeForce RTX 5060,' "$output/gpu-check.csv"; then
 fi
 
 kit=$(dirname -- "${BASH_SOURCE[0]}")
+runner_exit=0
 FORMULA_GPU_EXPECT='GeForce RTX 5060' FORMULA_GPU_POWER='high-performance' \
-  bash "$kit/../formula-analysis-phase5/bench-linux.sh" "$output/measurement"
-
-node --input-type=module - "$output/measurement/browser/bench-gpu.json" <<'NODE'
-import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-const result = JSON.parse(await readFile(process.argv[2],'utf8'));
-const exactDevice = /NVIDIA GeForce RTX 5060(?![\d\w ]*(?:Ti|Laptop))\b/i;
-assert.ok(result.capabilities.length && result.capabilities.every(({status,capabilities}) =>
-  status === 'PASS' && exactDevice.test(capabilities.renderer ?? '')));
-for (const trial of result.cases) {
-  if (trial.status === 'PASS' && trial.workerDriver) assert.match(trial.workerDriver.renderer,exactDevice);
-}
-NODE
-printf '%s\n' 'PASS: physical GPU identity read back in browser and worker routes.' > "$output/status.txt"
+  bash "$kit/../formula-analysis-phase5/bench-linux.sh" "$output/measurement" || runner_exit=$?
+node "$kit/../formula-analysis-phase7/gpu-verdict.mjs" "$output/measurement/browser/bench-gpu.json" \
+  "$output/gpu-verdict.json" "$output/status.txt" "$runner_exit"
