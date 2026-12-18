@@ -103,7 +103,9 @@ const selected = () => formulas.get(ui.selection);
 const observationLabels = {proven: '数学的に保証済み', sampled: '数値観測', tolerance: '許容誤差内', broken: '不成立', unobserved: '未観測・未証明'};
 const propertyStyles = {curve: '#314f51', connection: '#a33a21', reference: '#62418a', tangent: '#005d32'};
 const focusFormulas = {'twilight-catenary': 'main-cable', 'constant-width-moon': 'outline', 'cassini-loom': 'front', 'seasonal-shadow': 'yearline',
-  'cycloid-race':'cycloid','polar-crossing':'great-circle','ruled-glass':'witness','lattice-sail':'sail'};
+  'cycloid-race':'cycloid','polar-crossing':'great-circle','ruled-glass':'witness','lattice-sail':'sail',
+  'amber-inversion':'ray','nocturnal-foci':'strings'};
+const phase8WorkIds = new Set(phase8Artworks.map(({id})=>id));
 
 const frameStamp = (generation=editGeneration) => ({artwork:ui.work.id,model:ui.journal.model,generation,
   drawingTime:ui.time,equationTime:timeOfWork()});
@@ -1721,7 +1723,7 @@ $('property-export').addEventListener('click', () => {
       effective:payload.effective},comparison:payload.comparison,coordinates:observation.current.lines,
     readings:observation.current.observations.map((row)=>({...row,scope,formulaId:scope==='formula'?formula?.id??null:null,
       route:row.status==='proven'?'closed-form':'model-coordinates',
-      evidence:'docs/formula-analysis-phase7/implementation.md'}))};
+      evidence:phase8WorkIds.has(ui.work.id) ? 'docs/formula-analysis-phase8/implementation.md' : 'docs/formula-analysis-phase7/implementation.md'}))};
   $('property-panel').dispatchEvent(new CustomEvent('math-art-observation', {detail: packet, bubbles: true}));
   download(ui.work.id + '-scouter.json', JSON.stringify(packet, null, 2));
 });

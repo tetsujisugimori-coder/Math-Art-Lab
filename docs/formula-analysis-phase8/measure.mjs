@@ -45,6 +45,8 @@ try {
       await page.locator('#artwork').selectOption(work);
       await page.locator('#formula-list button[data-id]').first().click();
       await page.locator('#modes [data-mode=motion]').click();
+      const controls=page.locator('#render-controls');
+      if (!await controls.evaluate((node)=>node.open)) await controls.locator('summary').click();
       await page.locator('#stream-mode').selectOption('focus');
       row.renderer=await page.locator('#stage').getAttribute('data-renderer');
       assert.equal(row.renderer,'svg');

@@ -253,7 +253,15 @@ function latticeSail(get, work) {
     ]};
 }
 
+function witnessUnavailable(work, label) {
+  return {box:work.viewBox, lines:[], markers:[], observations:[
+    missing(label, '基準の定義域 [0,1] を一部変更したか、対象を非表示にしています。'),
+  ]};
+}
+
 function inverseWitness(get, work) {
+  const meta = get('ray');
+  if (!meta.visible || meta.domain[0] !== 0 || meta.domain[1] !== 1) return witnessUnavailable(work,'反転の距離積');
   const ray = get('ray', true);
   const [center, image, original] = ray.elements[0].points;
   const R = ray.params.lens;
@@ -271,6 +279,8 @@ function inverseWitness(get, work) {
 }
 
 function focusWitness(get, work) {
+  const meta = get('strings');
+  if (!meta.visible || meta.domain[0] !== 0 || meta.domain[1] !== 1) return witnessUnavailable(work,'二焦点の距離和');
   const strings = get('strings', true);
   const [[left, travelerL],[right, travelerR]] = strings.elements.map(({points})=>points);
   const sum = equalCoordinates(left, travelerL) + equalCoordinates(right, travelerR);
