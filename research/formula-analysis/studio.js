@@ -8,6 +8,7 @@ import {phase4Works} from './phase4-works.js';
 import {phase5Works} from './phase5-works.js';
 import {phase6Works} from './phase6-works.js';
 import {phase7Artworks} from './phase7-artworks.js';
+import {phase8Artworks} from './phase8-artworks.js';
 import {installProofLab} from './phase7-proof-lab.js';
 import {replayWorker} from './phase7-replay-client.js';
 import {Journal, historyBytes} from './history.js';
@@ -27,7 +28,7 @@ import {measureStart,measureEnd} from './phase6-timing.js';
 import {paintPreview,rasterDifference,previewWidth,previewHeight} from './phase6-raster.js';
 import {changedEdits} from './phase5-cache.js';
 
-const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works, ...phase7Artworks];
+const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works, ...phase7Artworks, ...phase8Artworks];
 
 const $ = (id) => document.getElementById(id);
 const frameSize = 1 / 30;
@@ -1615,7 +1616,7 @@ controls.append(...researchOptions.map((option) => option.cloneNode(true)));
 $('research-count').append(...researchOptions);
 picker.append(controls);
 picker.addEventListener('change', () => changeWork(picker.value));
-$('featured-works').append(...phase7Artworks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
+$('featured-works').append(...phase8Artworks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
 installProofLab();
 $('proof-entrance').addEventListener('click', (event) => {
   event.preventDefault();
@@ -1709,7 +1710,7 @@ $('property-export').addEventListener('click', () => {
   const scope=focusFormulas[ui.work.id] ? 'artwork' : 'formula';
   const ids=[...new Set(observation.current.lines.flatMap(({id})=>id ? [id] : []))];
   const packet=$('property-legacy').checked ? payload : {version:'math-art-scouter/2',specification:'math-art-properties/1',
-    edition:{head,tree,distribution:'formula-analysis-phase7-'+head.slice(0,12)},
+    edition:{head,tree,distribution:'formula-analysis-phase8-'+head.slice(0,12)},
     sequence:++sequence,frame:frameStamp(),observationTime:observation.time,observedAt:observation.observedAt,renderer:$('stage').dataset.renderer,
     presentation:{condition:ui.category,viewBox:$('stage').getAttribute('viewBox')?.split(' ').map(Number),
       graph:ui.graph,dpr:devicePixelRatio,detailed:$('display-detail').checked,
@@ -1891,5 +1892,5 @@ for (const [button, input] of [['set-a', 'time-a'], ['set-b', 'time-b']]) $(butt
   $('compare-mode').value = 'ab';
   refreshComparison(true);
 });
-if (document.documentElement.dataset.revision) $('edition').textContent = '第7次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
+if (document.documentElement.dataset.revision) $('edition').textContent = '第8次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
 changeWork(works[0].id);

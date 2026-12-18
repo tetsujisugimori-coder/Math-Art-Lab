@@ -73,6 +73,18 @@ const exhibits = {
     },
     prompt: '中心 x = 0.37 を区間の外へ動かすと、最大がどこへ移るでしょうか。',
   },
+  dependency: {
+    label: '区間の幅と同じ変数の依存', formula: 'f(x) = x − x + k', coefficient: '定数 k',
+    initial: .1, min: .01, max: 2, step: .01,
+    value: (x, k) => (x - x) + k,
+    limit: ([a, b], k) => ({
+      bounds: '実数区間演算で x の二つの出現を別々に囲うと [a−b+k, b−a+k]。端点の概算 [' +
+        format(a-b+k) + ', ' + format(b-a+k) + ']。',
+      proof: '定義域 [a,b]、仮定 k > 0。同じ実数 x が二度現れるため x−x=0。真の値域は [k,k]、' +
+        '従って全域で正。区間端点の概算や標本値は丸めを含み、証明には使いません。',
+    }),
+    prompt: '区間を広げると数値の囲いは広がります。標本点を変えても真の値域は変わりません。',
+  },
 };
 
 const format = (value) => Number.isFinite(value) ? String(Number(value.toPrecision(6))) : '有限値なし';
