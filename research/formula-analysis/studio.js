@@ -344,6 +344,7 @@ function setPanel(name) {
   ui.panel = name;
   panel.dataset.panel = name;
   for (const button of mobile.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.panel === name);
+  if (!ui.playing) updateAnimalGuide();
 }
 
 function updateAnimalGuide() {
@@ -366,8 +367,8 @@ function updateAnimalGuide() {
     const current = values ? Object.entries(after.effective).map(([key,value]) => key + '=' + describeNumber(value)).join('、') : '';
     const lines = stage.rendered(formula.id);
     const drawn = after.visible && lines.some(({displayed,path}) => displayed && path);
-    const highlighted = drawn && !['view', 'build'].includes(ui.mode);
-    const visibleText = highlighted ? '選択線を図で強調しています。' : '現在の表示では選択線を強調していません。';
+    const highlighted = drawn && $('stage').getClientRects().length > 0 && !['view', 'build'].includes(ui.mode);
+    const visibleText = highlighted ? '選択線を図で強調しています。' : '現在の画面では選択線の強調を見られません。';
     let observation = time === 0 ? '0秒を表示中です。時刻を動かすと0秒と比較できます。'
       : coordinate?.key === 'coordinates' ? '対応する33点の比較で、配置後の座標が最大 ' + describeNumber(coordinate.after.maxDisplacement) + ' 作品座標単位変わりました。'
       : coordinate?.key === 'shape' ? '対応する33点の比較で、局所形状が変わりました。'
@@ -1803,6 +1804,7 @@ $('help-toggle').addEventListener('click', () => {
   $('help-toggle').setAttribute('aria-expanded', !$('help').hidden);
 });
 $('animal-guide').addEventListener('toggle', updateAnimalGuide);
+window.addEventListener('resize', () => { if (!ui.playing) updateAnimalGuide(); });
 $('guide-play').addEventListener('click', () => { $('play').scrollIntoView({block:'center'}); $('play').focus({preventScroll:true}); });
 $('guide-list').addEventListener('click', () => { setMode('analysis'); setPanel('library'); $('search').scrollIntoView({block:'center'}); $('search').focus({preventScroll:true}); });
 $('guide-stage').addEventListener('click', () => { setMode('analysis'); setPanel('stage'); $('stage').scrollIntoView({block:'center'}); $('stage').focus({preventScroll:true}); });
