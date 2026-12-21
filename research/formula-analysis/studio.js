@@ -346,6 +346,41 @@ function setPanel(name) {
   for (const button of mobile.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.panel === name);
 }
 
+function updateAnimalGuide() {
+  const guide = $('animal-guide');
+  const stageNote = $('animal-observation-stage');
+  stageNote.hidden = guide.hidden || !guide.open;
+  if (guide.hidden || !guide.open) return;
+  const target = $('animal-guide-observation');
+  const show = (text) => { target.textContent = text; stageNote.textContent = text; };
+  if (ui.playing) { show('再生中。一時停止すると、選んだ式と0秒の違いを表示します。'); return; }
+  const formula = selected() && inCondition(selected());
+  if (!formula) { show('式か線を選ぶと、部位と停止時の変化をここに表示します。'); return; }
+  try {
+    const time = timeOfWork();
+    const before = evaluateFormula(formula, 0, ui.work, getEdit(formula.id), false);
+    const after = evaluateFormula(formula, time, ui.work, getEdit(formula.id), false);
+    const changes = compare(before, after).filter(({key}) => key !== 'time');
+    const coordinate = compareCoordinates(before, after);
+    const values = changes.find(({key}) => key === 'effective');
+    const current = values ? Object.entries(after.effective).map(([key,value]) => key + '=' + describeNumber(value)).join('、') : '';
+    const lines = stage.rendered(formula.id);
+    const drawn = after.visible && lines.some(({displayed,path}) => displayed && path);
+    const highlighted = drawn && !['view', 'build'].includes(ui.mode);
+    const visibleText = highlighted ? '選択線を図で強調しています。' : '現在の表示では選択線を強調していません。';
+    let observation = time === 0 ? '0秒を表示中です。時刻を動かすと0秒と比較できます。'
+      : coordinate?.key === 'coordinates' ? '対応する33点の比較で、配置後の座標が最大 ' + describeNumber(coordinate.after.maxDisplacement) + ' 作品座標単位変わりました。'
+      : coordinate?.key === 'shape' ? '対応する33点の比較で、局所形状が変わりました。'
+      : coordinate?.key === 'incomparable' ? '対応する座標を比較できません。'
+      : '対応する33点の比較では座標の変化は検出されませんでした。';
+    if (changes.length) observation += ' 式の状態：' + changes.map(({key}) => labels[key] ?? key).join('、') + 'が変化。';
+    if (current) observation += ' 現在の実効値：' + current + '。';
+    const clock = time === ui.time ? second(time) : '表示 ' + second(ui.time) + ' ／ 作品の式 ' + second(time);
+    const rawNote = $('assembly-space').value === 'raw' ? ' 図は基本曲線、座標の比較は配置後です。' : '';
+    show(formula.part + ' ／ ' + formula.name + ' · ' + clock + '。' + observation + visibleText + rawNote);
+  } catch (error) { show('選択式の変化を確認できません：' + error.message); }
+}
+
 function selectFormula(id, fromStage = false) {
   if (ui.selection !== id) $('worker-replay-caption').hidden = $('worker-replay-preview').hidden = true;
   if (!formulas.has(id)) return;
@@ -365,6 +400,7 @@ function selectFormula(id, fromStage = false) {
   renderCause();
   renderWindow();
   renderProperties(true);
+  updateAnimalGuide();
 }
 
 const stage = createStage($('stage'), (ids) => {
@@ -545,6 +581,7 @@ function renderStage(frames) {
   $('selection-label').hidden = !formula || ui.mode === 'view';
   if (formula) $('selection-label').textContent = '選択中　' + formula.part + ' ／ ' + formula.name + ' · ' + formula.id;
   renderSecondary(edition);
+  if (!ui.playing) updateAnimalGuide();
 }
 
 function compareFrames(a, b, before = ui.edits, after = ui.edits, condition = ui.category, includeCoordinates = true) {
@@ -1098,12 +1135,14 @@ function pause(record = true) {
   $('play').disabled = false;
   $('pause').disabled = true;
   if (active && record) refreshComparison(true);
+  updateAnimalGuide();
 }
 
 function start() {
   if (ui.playing) return;
   if (ui.time >= ui.work.duration) setTime(0);
   ui.playing = true;
+  updateAnimalGuide();
   ui.workerFailed = false;
   ui.previewAt = -Infinity;
   $('worker-replay-status').textContent = '';
@@ -1227,6 +1266,7 @@ function changeWork(id) {
   if (!lookup.has(id)) lookup.set(id, makeSynthetic(Number(id.replace('synthetic-', ''))));
   workEdits.set(ui.work.id, {edits: ui.edits, undo: ui.undo, redo: ui.redo, journal: ui.journal});
   ui.work = lookup.get(id);
+  $('animal-guide').hidden = !['cat', 'frog'].includes(id);
   const synthetic = id.startsWith('synthetic-');
   $('exit-synthetic').hidden = !synthetic;
   if (!synthetic) ui.lastArtwork = id;
@@ -1762,6 +1802,14 @@ $('help-toggle').addEventListener('click', () => {
   $('help').hidden = !$('help').hidden;
   $('help-toggle').setAttribute('aria-expanded', !$('help').hidden);
 });
+$('animal-guide').addEventListener('toggle', updateAnimalGuide);
+$('guide-play').addEventListener('click', () => { $('play').scrollIntoView({block:'center'}); $('play').focus({preventScroll:true}); });
+$('guide-list').addEventListener('click', () => { setMode('analysis'); setPanel('library'); $('search').scrollIntoView({block:'center'}); $('search').focus({preventScroll:true}); });
+$('guide-stage').addEventListener('click', () => { setMode('analysis'); setPanel('stage'); $('stage').scrollIntoView({block:'center'}); $('stage').focus({preventScroll:true}); });
+$('guide-example').addEventListener('click', () => {
+  setMode('analysis'); setPanel('stage'); selectFormula(ui.work.id === 'cat' ? 'cat-eyes-01' : 'frog-body-01');
+  $('stage').scrollIntoView({block:'center'}); $('stage').focus({preventScroll:true});
+});
 $('close-hits').addEventListener('click', () => { $('hit-choices').hidden = true; $('stage').focus(); });
 $('stage').addEventListener('keydown', (event) => { if (event.key === 'Escape') $('hit-choices').hidden = true; });
 $('hit-choices').addEventListener('keydown', (event) => {
@@ -1770,6 +1818,7 @@ $('hit-choices').addEventListener('keydown', (event) => {
 $('clear-selection').addEventListener('click', () => {
   ui.selection = ''; $('solo').checked = false; renderInspector(); renderList(); renderTree(); renderStage(); renderTracks();
   renderProperties(true);
+  updateAnimalGuide();
 });
 for (const id of ['search', 'filter', 'sort']) $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { ui.page = 0; renderList(); });
 $('list-prev').addEventListener('click', () => { ui.page--; renderList(); });
@@ -1896,5 +1945,5 @@ for (const [button, input] of [['set-a', 'time-a'], ['set-b', 'time-b']]) $(butt
   $('compare-mode').value = 'ab';
   refreshComparison(true);
 });
-if (document.documentElement.dataset.revision) $('edition').textContent = '第8次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
+if (document.documentElement.dataset.revision) $('edition').textContent = '第9次 操作案内候補 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
 changeWork(works[0].id);

@@ -73,6 +73,19 @@
       <button type="button" data-panel="library" aria-pressed="false">数式一覧</button>
       <button type="button" data-panel="detail" aria-pressed="false">数式詳細</button>
     </nav>
+    <details id="animal-guide" class="panel animal-guide" open hidden>
+      <summary>猫・蛙の楽しみ方と数式の見方</summary>
+      <p>まず再生して形の変化を見てみましょう。止めた時刻の形と式は、そのまま観察できます。</p>
+      <div class="animal-guide-actions">
+        <button id="guide-play" type="button">① 再生と時刻へ</button>
+        <button id="guide-list" type="button">② 式から線を選ぶ</button>
+        <button id="guide-stage" type="button">③ 線から式を選ぶ</button>
+        <button id="guide-example" type="button">動く部位の例を選ぶ</button>
+      </div>
+      <p>時刻は作品の下にある「動作タイムライン」のスライダーで動かせます。再生を一時停止しても、スライダーで時刻を変えられます。線が重なるときは候補から選んでください。</p>
+      <p id="animal-guide-observation" class="animal-guide-observation" aria-live="polite"></p>
+      <p class="hint">線の強調は選択中の式です。変化は現在の編集状態の0秒と停止時を比較し、座標は有限個の点で確かめます。</p>
+    </details>
     <div class="workspace" data-panel="stage" data-mode="analysis">
       <section class="library panel" aria-labelledby="library-title">
         <header class="panel-heading"><h2 id="library-title">作品の構成</h2><span id="result-count"></span></header>
@@ -104,6 +117,7 @@
           <section id="hit-choices" hidden aria-labelledby="hits-title"><h3 id="hits-title">重なる曲線を選ぶ</h3><div id="hits"></div><button id="close-hits" type="button">閉じる</button></section>
         </div>
         <p id="selection-label" hidden></p>
+        <p id="animal-observation-stage" class="animal-guide-observation" hidden></p>
         <div class="stage-tools" aria-label="図の表示">
           <label><input id="solo" type="checkbox"> 選択式のみ</label>
           <label><input id="overlay" type="checkbox"> ピン留めを重ねる</label>
@@ -275,7 +289,7 @@
         <details><summary>編集・動作履歴</summary><div class="edit-actions"><button type="button" data-action="save-history">履歴JSONを保存</button></div><ol id="history"></ol></details>
       </div>
     </section>
-    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第8次 研究版 · 観測 v2／履歴 v3／制作順 v1</span></footer>
+    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第9次 操作案内の研究候補 · 観測 v2／履歴 v3／制作順 v1</span></footer>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
   <script type="module" src="./studio.js"></script>
