@@ -9,6 +9,7 @@ import {phase5Works} from './phase5-works.js';
 import {phase6Works} from './phase6-works.js';
 import {phase7Artworks} from './phase7-artworks.js';
 import {phase8Artworks} from './phase8-artworks.js';
+import {phase9Artworks} from './phase9-artworks.js';
 import {installProofLab} from './phase7-proof-lab.js';
 import {replayWorker} from './phase7-replay-client.js';
 import {Journal, historyBytes} from './history.js';
@@ -28,7 +29,7 @@ import {measureStart,measureEnd} from './phase6-timing.js';
 import {paintPreview,rasterDifference,previewWidth,previewHeight} from './phase6-raster.js';
 import {changedEdits} from './phase5-cache.js';
 
-const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works, ...phase7Artworks, ...phase8Artworks];
+const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works, ...phase7Artworks, ...phase8Artworks, ...phase9Artworks];
 
 const $ = (id) => document.getElementById(id);
 const frameSize = 1 / 30;
@@ -106,6 +107,7 @@ const focusFormulas = {'twilight-catenary': 'main-cable', 'constant-width-moon':
   'cycloid-race':'cycloid','polar-crossing':'great-circle','ruled-glass':'witness','lattice-sail':'sail',
   'amber-inversion':'ray','nocturnal-foci':'strings'};
 const phase8WorkIds = new Set(phase8Artworks.map(({id})=>id));
+const phase9WorkIds = new Set(phase9Artworks.map(({id})=>id));
 
 const frameStamp = (generation=editGeneration) => ({artwork:ui.work.id,model:ui.journal.model,generation,
   drawingTime:ui.time,equationTime:timeOfWork()});
@@ -1618,7 +1620,7 @@ controls.append(...researchOptions.map((option) => option.cloneNode(true)));
 $('research-count').append(...researchOptions);
 picker.append(controls);
 picker.addEventListener('change', () => changeWork(picker.value));
-$('featured-works').append(...phase8Artworks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
+$('featured-works').append(...phase9Artworks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
 installProofLab();
 $('proof-entrance').addEventListener('click', (event) => {
   event.preventDefault();
@@ -1712,7 +1714,7 @@ $('property-export').addEventListener('click', () => {
   const scope=focusFormulas[ui.work.id] ? 'artwork' : 'formula';
   const ids=[...new Set(observation.current.lines.flatMap(({id})=>id ? [id] : []))];
   const packet=$('property-legacy').checked ? payload : {version:'math-art-scouter/2',specification:'math-art-properties/1',
-    edition:{head,tree,distribution:'formula-analysis-phase8-'+head.slice(0,12)},
+    edition:{head,tree,distribution:'formula-analysis-phase9-'+head.slice(0,12)},
     sequence:++sequence,frame:frameStamp(),observationTime:observation.time,observedAt:observation.observedAt,renderer:$('stage').dataset.renderer,
     presentation:{condition:ui.category,viewBox:$('stage').getAttribute('viewBox')?.split(' ').map(Number),
       graph:ui.graph,dpr:devicePixelRatio,detailed:$('display-detail').checked,
@@ -1723,7 +1725,7 @@ $('property-export').addEventListener('click', () => {
       effective:payload.effective},comparison:payload.comparison,coordinates:observation.current.lines,
     readings:observation.current.observations.map((row)=>({...row,scope,formulaId:scope==='formula'?formula?.id??null:null,
       route:row.status==='proven'?'closed-form':'model-coordinates',
-      evidence:phase8WorkIds.has(ui.work.id) ? 'docs/formula-analysis-phase8/implementation.md' : 'docs/formula-analysis-phase7/implementation.md'}))};
+      evidence:phase9WorkIds.has(ui.work.id) ? 'docs/formula-analysis-phase9/preparation.md' : phase8WorkIds.has(ui.work.id) ? 'docs/formula-analysis-phase8/implementation.md' : 'docs/formula-analysis-phase7/implementation.md'}))};
   $('property-panel').dispatchEvent(new CustomEvent('math-art-observation', {detail: packet, bubbles: true}));
   download(ui.work.id + '-scouter.json', JSON.stringify(packet, null, 2));
 });

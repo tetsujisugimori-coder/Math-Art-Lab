@@ -1,4 +1,4 @@
-// Isolated preparation: these works are not yet registered in the studio.
+// Phase nine works share the existing expression and drawing model.
 import {createArtwork} from './phase7-artworks.js';
 
 const add = (...x) => ['+', ...x];
