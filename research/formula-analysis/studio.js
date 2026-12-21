@@ -369,7 +369,7 @@ function updateAnimalGuide() {
     const drawn = after.visible && lines.some(({displayed,path}) => displayed && path);
     const highlighted = drawn && $('stage').getClientRects().length > 0 && !['view', 'build'].includes(ui.mode);
     const visibleText = highlighted ? '選択線を図で強調しています。' : '現在の画面では選択線の強調を見られません。';
-    let observation = time === 0 ? '0秒を表示中です。時刻を動かすと0秒と比較できます。'
+    let observation = time === 0 ? '式の時刻は0秒です。' + (time !== ui.time ? '作品の動作を選ぶと式の時刻も変わります。' : '時刻を動かすと0秒と比較できます。')
       : coordinate?.key === 'coordinates' ? '対応する33点の比較で、配置後の座標が最大 ' + describeNumber(coordinate.after.maxDisplacement) + ' 作品座標単位変わりました。'
       : coordinate?.key === 'shape' ? '対応する33点の比較で、局所形状が変わりました。'
       : coordinate?.key === 'incomparable' ? '対応する座標を比較できません。'
