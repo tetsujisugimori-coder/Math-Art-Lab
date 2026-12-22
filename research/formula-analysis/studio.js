@@ -557,7 +557,8 @@ function renderStage(frames) {
     view: [view[0] + pan[0], view[1] + pan[1], view[2], view[3]], dim: !['view', 'build'].includes(ui.mode), cull: true,
     assembly: ui.mode === 'build' ? assemblyFrame(buildSteps, pos) : null,
     renderer: $('renderer').value, heat: ui.mode === 'motion' ? heatMarks : null,stamp:frameStamp(),
-    detail:$('display-detail').checked, frames: frames instanceof Map ? frames : undefined, trace: $('display-work').checked});
+    detail:$('display-detail').checked, frames: frames instanceof Map ? frames : undefined, trace: $('display-work').checked,
+    forceAll:$('research-force-all').checked});
   $('display-work-status').hidden = !used;
   if (used) {
     const paintOnly = used.painted.length - used.evaluated.length;
@@ -1828,6 +1829,7 @@ $('list-next').addEventListener('click', () => { ui.page++; renderList(); });
 $('painting-view').addEventListener('click', () => { ui.graph = false; $('assembly-space').value = 'scene'; renderModeButtons(); renderStage(); });
 $('graph-view').addEventListener('click', () => { ui.graph = true; renderModeButtons(); renderStage(); });
 for (const id of ['solo', 'overlay']) $(id).addEventListener('change', renderStage);
+$('research-force-all').addEventListener('change', () => { pause(); renderStage(); });
 $('zoom-in').addEventListener('click', () => zoom(.76));
 $('zoom-out').addEventListener('click', () => zoom(1 / .76));
 $('zoom-reset').addEventListener('click', () => { ui.view = null; renderStage(); });

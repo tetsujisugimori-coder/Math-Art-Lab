@@ -143,6 +143,7 @@
             <canvas id="worker-replay-preview" width="320" height="200" aria-label="再生中の選択式のWorker描画" hidden></canvas>
             <output id="worker-replay-caption" hidden></output>
             <label><input id="display-work" type="checkbox"> 再計算の内訳を表示</label>
+            <label><input id="research-force-all" type="checkbox"> 全式を毎回評価（性能対照）</label>
             <output id="display-work-status" hidden></output>
             <label>更新 <select id="stream-mode"><option value="coupled">描画30／解析30 Hz</option><option value="split30">描画60／解析30 Hz</option><option value="split10">描画60／解析10 Hz</option><option value="focus" selected>描画60／解析10 Hz＋選択優先</option></select></label>
             <button id="toggle-effect" type="button" aria-pressed="false">照明を重ねる</button>

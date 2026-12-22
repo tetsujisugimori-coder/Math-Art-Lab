@@ -32,7 +32,7 @@ test('parabola actual expressions match focus and directrix distances', () => {
   const curve = work.formulas.find(f => f.id.endsWith('-curve')).elements[0].geometry;
   const motion = work.formulas.find(f => f.id.endsWith('-measure')).parameterExpressions;
   for (const p of [55,68,85]) for (let i=0;i<=100;i++) {
-    const u=-200+4*i, vars={u,focus:p,phase:i/100};
+    const phase=i/100, u=-200*Math.cos(2*Math.PI*phase), vars={u,focus:p,phase};
     const x=evaluate(curve.x,vars), y=evaluate(curve.y,vars);
     assert.ok(Math.abs(Math.hypot(x-380,y-(314-p))-Math.abs(y-(314+p)))<1e-10);
     assert.ok(Math.abs(evaluate(motion.px,vars)-x)<1e-10);
@@ -48,9 +48,10 @@ test('spiral actual expressions preserve the one-turn radius ratio', () => {
   for (const a of [15,20,24]) for (const b of [.08,.12,.14]) for (let i=0;i<=64;i++) {
     const u=2*Math.PI*i/64, q=point(u,a,b), r=point(u+2*Math.PI,a,b);
     assert.ok(Math.abs(Math.hypot(r[0]-380,r[1]-235)/Math.hypot(q[0]-380,q[1]-235)-Math.exp(2*Math.PI*b))<1e-12);
-    const vars={scale:a,growth:b,phase:i/128};
-    assert.ok(Math.abs(evaluate(motion.px,vars)-q[0])<1e-10);
-    assert.ok(Math.abs(evaluate(motion.py,vars)-q[1])<1e-10);
+    const phase=i/128, vars={scale:a,growth:b,phase};
+    const movingPoint=point(2*Math.PI*(1-Math.cos(2*Math.PI*phase)),a,b);
+    assert.ok(Math.abs(evaluate(motion.px,vars)-movingPoint[0])<1e-10);
+    assert.ok(Math.abs(evaluate(motion.py,vars)-movingPoint[1])<1e-10);
     assert.ok(r[0]>=0 && r[0]<=760 && r[1]>=0 && r[1]<=470);
   }
 });
