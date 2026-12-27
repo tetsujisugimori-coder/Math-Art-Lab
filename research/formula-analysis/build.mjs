@@ -1,0 +1,40 @@
+import {createRequire} from 'node:module';
+import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import {dirname, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const directory = dirname(fileURLToPath(import.meta.url));
+const require = createRequire(import.meta.url);
+const {build} = require(process.env.FORMULA_ESBUILD || 'esbuild');
+const [file, head = '', tree = ''] = process.argv.slice(2);
+if (!file || Boolean(head) !== Boolean(tree) || [head, tree].some((oid) => oid && !/^[a-f0-9]{40}$/.test(oid))) {
+  throw new Error('Usage: node research/formula-analysis/build.mjs OUTPUT.html [HEAD TREE]');
+}
+
+const output = resolve(file);
+const sources = new Set(['studio.js', 'stage.js', 'engine.js', 'works.js', 'synthetic.js']);
+const sourceModules = {
+  name: 'studio-sources',
+  setup(builder) {
+    builder.onResolve({filter: /^(?:studio:|\.\/)/}, ({path}) => {
+      const name = path.replace(/^(?:studio:|\.\/)/, '');
+      if (!sources.has(name)) throw new Error('Unrecognized studio module: ' + name);
+      return {path: name, namespace: 'studio'};
+    });
+    builder.onLoad({filter: /\.js$/, namespace: 'studio'}, async ({path}) => ({
+      contents: await readFile(resolve(directory, path), 'utf8'), loader: 'js',
+    }));
+  },
+};
+const [html, css, bundle] = await Promise.all([
+  readFile(resolve(directory, 'index.html'), 'utf8'),
+  readFile(resolve(directory, 'studio.css'), 'utf8'),
+  build({entryPoints: ['studio:studio.js'], plugins: [sourceModules], bundle: true, format: 'iife', target: ['es2022'], write: false, legalComments: 'inline'}),
+]);
+const script = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const byVersion = head ? html.replace('<html lang="ja">', '<html lang="ja" data-revision="' + head + '" data-tree="' + tree + '">') : html;
+const portable = byVersion
+  .replace('<link rel="stylesheet" href="./studio.css">', () => '<style>\n' + css + '\n</style>')
+  .replace('<script type="module" src="./studio.js"></script>', () => '<script>\n' + script + '</script>');
+await mkdir(dirname(output), {recursive: true});
+await writeFile(output, portable, {flag: 'wx'});

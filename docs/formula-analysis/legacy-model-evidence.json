@@ -1,0 +1,70 @@
+{
+  "outcome": "PASS",
+  "sourceRevision": "1af9119e99b922e88c2446a33aec7a39721b4628",
+  "sourceBlobs": {
+    "animals.mjs": "f424392674e76354415b622d750a97a8fcedee5b",
+    "geometry.mjs": "39557451c7ebc0b0db8cd867b6b6126d9347c504"
+  },
+  "scope": "Source shape parity: part and shape order, visibility, path closure, style and sampled coordinates",
+  "environment": {
+    "platform": "win32",
+    "osRelease": "10.0.26300",
+    "node": "v24.20.0",
+    "timestamp": "2026-12-13T11:48:43.171Z"
+  },
+  "tolerance": 2e-10,
+  "phases": [
+    0,
+    0.1,
+    0.13,
+    0.27,
+    0.37,
+    0.52,
+    0.64,
+    0.78,
+    0.96,
+    1
+  ],
+  "results": [
+    {
+      "artworkId": "cat",
+      "partCases": 180,
+      "formulaRecords": 86,
+      "renderElements": 86,
+      "shapePairs": 1720,
+      "pointPairs": 51060,
+      "maximumDeviation": 1.7053025658242404e-13,
+      "cases": [
+        {
+          "arch": 0,
+          "blink": 1,
+          "swing": 1
+        },
+        {
+          "arch": -14,
+          "swing": 0.5,
+          "blink": 0.7
+        }
+      ]
+    },
+    {
+      "artworkId": "frog",
+      "partCases": 160,
+      "formulaRecords": 96,
+      "renderElements": 100,
+      "shapePairs": 1980,
+      "pointPairs": 68980,
+      "maximumDeviation": 1.2710574864626038e-13,
+      "cases": [
+        {
+          "jump": 1,
+          "trail": 0
+        },
+        {
+          "jump": 0.78,
+          "trail": 1
+        }
+      ]
+    }
+  ]
+}

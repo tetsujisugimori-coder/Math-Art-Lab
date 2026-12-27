@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>数式解析工房 | Math-Art-Lab</title>
+  <link rel="stylesheet" href="./studio.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <span class="seal" aria-hidden="true">数</span>
+      <div><p>Math-Art-Lab / 研究展示</p><h1>数式解析工房</h1></div>
+    </div>
+    <div class="header-actions">
+      <label class="work-picker">作品 <select id="artwork" aria-label="作品"></select></label>
+      <button id="help-toggle" type="button" aria-expanded="false" aria-controls="help">使い方</button>
+    </div>
+  </header>
+  <aside id="help" hidden>
+    <p>左の曲線名、または作品の曲線から数式を選べます。重なりがあれば候補が開きます。作品上で選びづらい曲線は一覧を使えます。</p>
+    <p>下の時刻を動かすと、描画・実効値・差分が同期します。動作解析で比較時刻を選び、時間による変化と編集による変化を観察できます。</p>
+    <p>観察座標は原作と同じ右向き x・下向き y です。編集データはこの画面で保持し、設定JSONで保存できます。</p>
+  </aside>
+  <main>
+    <div class="modebar">
+      <nav aria-label="観察モード" id="modes">
+        <button type="button" data-mode="view" aria-pressed="false">鑑賞</button>
+        <button type="button" data-mode="analysis" aria-pressed="true">数式解析</button>
+        <button type="button" data-mode="motion" aria-pressed="false">動作解析</button>
+      </nav>
+      <span id="work-count" class="work-count"></span>
+    </div>
+    <nav class="mobile-panels" aria-label="表示パネル">
+      <button type="button" data-panel="stage" aria-pressed="true">作品</button>
+      <button type="button" data-panel="library" aria-pressed="false">数式一覧</button>
+      <button type="button" data-panel="detail" aria-pressed="false">数式詳細</button>
+    </nav>
+    <div class="workspace" data-panel="stage" data-mode="analysis">
+      <section class="library panel" aria-labelledby="library-title">
+        <header class="panel-heading"><h2 id="library-title">作品の構成</h2><span id="result-count"></span></header>
+        <div id="part-tree"></div>
+        <div class="search-tools">
+          <label class="search-label">数式を検索<input id="search" type="search" placeholder="名前・部位・数式ID"></label>
+          <div class="search-filters">
+            <label>絞り込み<select id="filter"><option value="all">すべて</option><option value="motion">動作対象</option><option value="changed">比較で変化</option><option value="fixed">固定</option><option value="hidden">非表示</option><option value="manual">手動座標</option></select></label>
+            <label>並べ替え<select id="sort"><option value="paint">描画順</option><option value="name">名前</option><option value="id">ID</option></select></label>
+          </div>
+        </div>
+        <div id="formula-list" aria-label="数式一覧"></div>
+        <div class="page-tools">
+          <button id="list-prev" type="button" aria-label="一覧の前へ">‹</button><span id="list-page"></span>
+          <button id="list-next" type="button" aria-label="一覧の次へ">›</button>
+        </div>
+      </section>
+      <section class="stage-panel" aria-labelledby="work-title">
+        <header class="stage-heading">
+          <div><p class="work-subtitle" id="work-subtitle"></p><h2 id="work-title"></h2></div>
+          <div class="segmented">
+            <button type="button" id="painting-view" aria-pressed="true">完成画</button>
+            <button type="button" id="graph-view" aria-pressed="false">グラフ</button>
+          </div>
+        </header>
+        <div class="artframe">
+          <svg id="stage" role="img" tabindex="-1" aria-label="作品。キーボードで選択する場合は数式一覧を使用できます。" xmlns="http://www.w3.org/2000/svg"></svg>
+          <section id="hit-choices" hidden aria-labelledby="hits-title"><h3 id="hits-title">重なる曲線を選ぶ</h3><div id="hits"></div><button id="close-hits" type="button">閉じる</button></section>
+        </div>
+        <p id="selection-label" hidden></p>
+        <div class="stage-tools" aria-label="図の表示">
+          <label><input id="solo" type="checkbox"> 選択式のみ</label>
+          <label><input id="overlay" type="checkbox"> ピン留めを重ねる</label>
+          <div class="zoom">
+            <button id="zoom-out" type="button" aria-label="縮小">−</button>
+            <button id="zoom-in" type="button" aria-label="拡大">＋</button>
+            <button id="zoom-reset" type="button">全体</button>
+          </div>
+        </div>
+        <div id="pan-controls" class="pan-controls" aria-label="表示位置">
+          <button data-pan="left" type="button" aria-label="左へ移動">←</button><button data-pan="up" type="button" aria-label="上へ移動">↑</button><button data-pan="down" type="button" aria-label="下へ移動">↓</button><button data-pan="right" type="button" aria-label="右へ移動">→</button>
+          <span>座標 x→ y↓</span>
+        </div>
+        <p id="work-description" class="work-description"></p>
+        <details class="assembly">
+          <summary>組み立てを観察</summary>
+          <div class="assembly-content">
+            <label>座標段階 <select id="assembly-space"><option value="scene">配置後・描画順</option><option value="raw">基本曲線・局所座標</option></select></label>
+            <label>描画単位 <select id="assembly-unit"><option value="formula">数式</option><option value="group">部位</option></select></label>
+            <label class="assembly-range">組立段階 <input id="assembly-count" type="range" min="0" value="0"><output id="assembly-index"></output></label>
+            <button id="assembly-next" type="button">一つ追加</button><button id="show-all" type="button">すべて描画</button>
+          </div>
+        </details>
+      </section>
+      <section class="inspector panel" aria-labelledby="inspector-title">
+        <header class="panel-heading"><h2 id="inspector-title">数式詳細</h2><button id="clear-selection" type="button">選択解除</button></header>
+        <div id="inspector"></div>
+      </section>
+    </div>
+    <section class="timeline panel" aria-labelledby="timeline-title">
+      <header class="panel-heading">
+        <h2 id="timeline-title">動作タイムライン</h2><output id="clock" for="time"></output>
+      </header>
+      <div class="transport">
+        <button id="play" type="button">▶ 再生</button><button id="pause" type="button">一時停止</button><button id="stop" type="button">停止</button>
+        <button id="frame-back" type="button" aria-label="1コマ戻す">‹ コマ</button><button id="frame-next" type="button" aria-label="1コマ進む">コマ ›</button>
+        <label>速度 <select id="speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+        <label>再生条件 <select id="motion-case"><option value="art">作品の動作</option><option value="camera">カメラのみ・工房対照</option></select></label>
+      </div>
+      <label class="time-line">時刻 <input id="time" type="range" min="0" step=".001" value="0"></label>
+      <div class="motion-detail">
+        <div id="tracks" aria-label="数式・部位別の動作トラック"></div><p id="track-keyframes" class="hint"></p>
+        <div class="compare-tools">
+          <label>差分基準 <select id="compare-mode"><option value="initial">初期 ↔ 現在</option><option value="previous">直前フレーム ↔ 現在</option><option value="ab">時刻 A ↔ B</option><option value="edit">原版 ↔ 編集後</option></select></label>
+          <label>時刻 A <input id="time-a" type="number" min="0" step=".001" value="0"></label><button id="set-a" type="button" title="現在時刻をAに設定">現在→A</button>
+          <label>時刻 B <input id="time-b" type="number" min="0" step=".001" value="0"></label><button id="set-b" type="button" title="現在時刻をBに設定">現在→B</button>
+          <label><input id="include-fixed" type="checkbox"> 変化なしも表示</label>
+        </div>
+        <div id="diff-summary"></div><div id="diff-list"></div>
+        <details><summary>今回の操作で記録した動作</summary><ol id="history"></ol></details>
+      </div>
+    </section>
+    <footer><span>Math-Art-Lab　｜　Formula Analysis Studio</span><span id="edition">第1次開発 · 設定スキーマ v1</span></footer>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="./studio.js"></script>
+</body>
+</html>
