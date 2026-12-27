@@ -26,7 +26,8 @@ const background = (fill) => group('paper','版面',[
 // Local coordinates X=u, Y=u²/(4p); screen y is downward.
 const parabolaX = (u) => add(380,u);
 const parabolaY = (u) => sub(314,div(pow(u,2),mul(4,'focus')));
-const movingU = mul(-200,cos(mul(tau,'phase')));
+const movingAt = (phase) => mul(-200,cos(mul(tau,phase)));
+const movingU = movingAt('phase');
 const parabolaMotion = {keys:['focus'],motion:['time'],parameterExpressions:{px:parabolaX(movingU),py:parabolaY(movingU)}};
 const parabola = createArtwork({
   id:'directrix-lantern',title:'光を測る岸',subtitle:'放物線と焦点・準線',
@@ -56,6 +57,11 @@ const parabola = createArtwork({
       path(parabolaX('u'),parabolaY('u'),style('#c5e6d0',2.2)),
     ],{keys:['focus'],domain:[-200,200]}),
     rec('measure','二つの距離','焦点までの線分と準線への垂線。',[line([[380,sub(314,'focus')],['px','py']],style('#e9be80',1.5)),line([['px','py'],['px',add(314,'focus')]],style('#86aebd',1.5))],parabolaMotion),
+    ...[3,2,1].map((i) => {
+      const u = movingAt(sub('phase', i * .018));
+      return rec('afterglow-'+i, '光の余韻 '+i, '少し前の動点の位置を示す装飾。',[circle(['px','py'], 5-i, style('#f3d4a0', .6, .11 + .07 * (4-i), '#f3d4a0'))],
+        {keys:['focus'], motion:['time'], domain:[0,tau], parameterExpressions:{px:parabolaX(u),py:parabolaY(u)}});
+    }),
     rec('marker','動点','距離の測定位置。',[circle(['px','py'],12,style('#e9cd96',1,.28,'#e9cd96')),circle(['px','py'],4,style('#fff5d6',1,1,'#fff5d6'))],{...parabolaMotion,domain:[0,tau]}),
   ])]
 });
@@ -64,13 +70,14 @@ const parabola = createArtwork({
 const radial = (u) => mul('scale',pow(Math.E,mul('growth',u)));
 const spiralX = (u) => add(380,mul(radial(u),cos(u)));
 const spiralY = (u) => add(235,mul(radial(u),sin(u)));
-const spiralU = mul(2*Math.PI,sub(1,cos(mul(tau,'phase'))));
+const spiralAt = (phase) => mul(2*Math.PI,sub(1,cos(mul(tau,phase))));
+const spiralU = spiralAt('phase');
 const spiral = createArtwork({
   id:'spiral-tide',title:'潮の等角線',subtitle:'対数螺旋と回転・拡大',
   sourceReference:'research/formula-analysis/phase9-artworks.js',duration:14,
   controls:{scale:{initial:20,range:[15,24,1],label:'初期半径 a'},growth:{initial:.12,range:[.08,.14,.01],label:'成長率 b'}},
   description:'深い海の中で光が螺旋を往復します。異なる向きの潮の線をたどると、一周ごとに同じ比率で広がることが見えてきます。',
-  keyframes:[{time:0,label:'中心から出発'},{time:3.5,label:'一周'},{time:7,label:'二周の外縁'},{time:14,label:'中心へ戻る'}],
+  keyframes:[{time:0,label:'内端から出発'},{time:3.5,label:'一周'},{time:7,label:'二周の外縁'},{time:14,label:'内端へ戻る'}],
   groups:[background('#102d31'),group('depth','潮の深み',[
     rec('deep-band','深い海','手で指定した色面。螺旋とは独立の背景。',[
       polygon([[0,0],[760,0],[760,92],[0,151]],'#173f40'),
@@ -91,6 +98,11 @@ const spiral = createArtwork({
     ],{keys:['scale','growth'],domain:[0,4*Math.PI]}),
     rec('center','中心','螺旋の極。',[circle([380,235],3,style('#e4c49a',1,1,'#e4c49a'))],{domain:[0,tau]}),
     rec('traveler','動点までの半径','同じ螺旋上を時刻に同期して進む。',[line([[380,235],['px','py']],style('#d5b894',1.1))],{keys:['scale','growth'],motion:['time'],parameterExpressions:{px:spiralX(spiralU),py:spiralY(spiralU)}}),
+    ...[3,2,1].map((i) => {
+      const u = spiralAt(sub('phase', i * .018));
+      return rec('afterglow-'+i, '潮光の余韻 '+i, '少し前の動点の位置を示す装飾。',[circle(['px','py'], 5-i, style('#e4d5b1', .6, .1 + .07 * (4-i), '#e4d5b1'))],
+        {keys:['scale','growth'], motion:['time'], domain:[0,tau], parameterExpressions:{px:spiralX(u),py:spiralY(u)}});
+    }),
     rec('marker','動点','螺旋の角度を時刻と同期。',[circle(['px','py'],12,style('#edcfa1',1,.22,'#edcfa1')),circle(['px','py'],4,style('#fff3d9',1,1,'#e4c49a'))],{keys:['scale','growth'],motion:['time'],domain:[0,tau],parameterExpressions:{px:spiralX(spiralU),py:spiralY(spiralU)}}),
   ])]
 });
