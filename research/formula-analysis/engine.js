@@ -1,29 +1,69 @@
+import {certifyEdit} from './bounds.js';
+import {measureStart,measureEnd} from './phase6-timing.js';
+
 export const EPSILON = 1e-8;
 export const identity = Object.freeze([1, 0, 0, 1, 0, 0]);
 export const labels = {
-  expression: '関数形式・式', coefficients: '入力係数', domain: '定義域', time: '時間変数・実効値',
-  local: '局所変換', parent: '親部位の変換', visibility: '表示状態', camera: 'カメラ', style: '色彩・描画効果',
+  expression: '関数形式・式', coefficients: '入力係数', domain: '定義域', time: '時間変数',
+  effective: '実効値', local: '局所変換', parent: '親部位の変換', coordinates: '同一パラメーターの描画座標',
+  shape: '局所形状', sampling: '標本数・再標本化', incomparable: '座標比較不能',
+  visibility: '表示状態', camera: 'カメラ', style: '色彩・描画効果',
 };
 export const kinds = {
   bezier: '三次ベジェ', ellipse: '媒介変数・楕円', explicit: '明示関数', parametric: '媒介変数',
   polyline: '折れ線・手動座標', manual: '手動座標・地色',
+  area: '関数の間の領域',
 };
 
-const sum = (values) => values.reduce((a, b) => a + b, 0);
-const product = (values) => values.reduce((a, b) => a * b, 1);
 const operations = {
-  '+': sum, '*': product, '-': ([a, b]) => b === undefined ? -a : a - b,
-  '/': ([a, b]) => a / b, '^': ([a, b]) => a ** b,
-  sin: ([a]) => Math.sin(a), cos: ([a]) => Math.cos(a),
   min: (v) => Math.min(...v), max: (v) => Math.max(...v),
+  '<': ([a, b]) => a < b, '<=': ([a, b]) => a <= b,
   smooth: ([a]) => { const u = Math.min(1, Math.max(0, a)); return u * u * (3 - 2 * u); },
 };
+
+const expressionPlans = new WeakMap();
+
+function plan(expression) {
+  if (typeof expression === 'number') return () => expression;
+  if (typeof expression === 'string') return (variables) => variables[expression];
+  if (expressionPlans.has(expression)) return expressionPlans.get(expression);
+  const [operator, ...operands] = expression;
+  const args = operands.map(plan);
+  const [a, b, c] = args;
+  let run;
+  switch (operator) {
+    case 'case': run = (v) => a(v) ? b(v) : c(v); break;
+    case '+': run = (v) => {
+      let total = 0;
+      for (const term of args) total += term(v);
+      return total;
+    }; break;
+    case '*': run = (v) => {
+      let total = 1;
+      for (const term of args) total *= term(v);
+      return total;
+    }; break;
+    case '-': run = b ? (v) => a(v) - b(v) : (v) => -a(v); break;
+    case '/': run = (v) => a(v) / b(v); break;
+    case '^': run = (v) => a(v) ** b(v); break;
+    case 'sin': run = (v) => Math.sin(a(v)); break;
+    case 'cos': run = (v) => Math.cos(a(v)); break;
+    default: {
+      const operation = Object.hasOwn(operations, operator) && operations[operator];
+      if (!operation) throw new TypeError('式の演算子が不明です。');
+      run = (v) => operation(args.map((term) => term(v)));
+    }
+  }
+  // Expression edits install a replacement AST; shared plans must remain immutable.
+  Object.freeze(expression);
+  expressionPlans.set(expression, run);
+  return run;
+}
 
 export function evaluate(expression, variables) {
   if (typeof expression === 'number') return expression;
   if (typeof expression === 'string') return variables[expression];
-  const [operator, ...operands] = expression;
-  return operations[operator](operands.map((operand) => evaluate(operand, variables)));
+  return plan(expression)(variables);
 }
 
 export function latex(expression, independent = 'u') {
@@ -31,6 +71,8 @@ export function latex(expression, independent = 'u') {
     ? String(+expression.toPrecision(11)) : '\\mathrm{' + (expression === 'u' ? independent : expression).replaceAll('_', '\\_') + '}';
   const [operator, ...args] = expression;
   const terms = args.map((argument) => latex(argument, independent));
+  if (operator === 'case') return '\\begin{cases}' + terms[1] + '&' + terms[0] + '\\\\' + terms[2] + '&\\text{otherwise}\\end{cases}';
+  if (operator === '<' || operator === '<=') return terms[0] + (operator === '<' ? '<' : '\\le ') + terms[1];
   if (operator === '^') return '\\left(' + terms[0] + '\\right)^{' + terms[1] + '}';
   if (operator === '/') return '\\frac{' + terms[0] + '}{' + terms[1] + '}';
   if (operator === '-' && terms.length === 1) return '-\\left(' + terms[0] + '\\right)';
@@ -91,12 +133,20 @@ function geometryPoints(geometry, domain, variables) {
         const scope = {...variables, u, x: u};
         return [geometry.kind === 'explicit' ? u : evaluate(geometry.x, scope), evaluate(geometry.y, scope)];
       }, domain, geometry.samples ?? 56);
+    case 'area': {
+      const boundary = (expression) => samples((u) => [u, evaluate(expression, {...variables, u, x: u})], domain, geometry.samples ?? 72);
+      const upper = boundary(geometry.top);
+      const lower = boundary(geometry.bottom);
+      if (upper.some((point, i) => point[1] > lower[i][1] + EPSILON)) throw new RangeError('領域の上下の境界が交差しています。');
+      return [...upper, ...lower.reverse()];
+    }
     default:
       throw new TypeError('描画形式を確認してください。');
   }
 }
 
 export function evaluateFormula(formula, t, work, edit = {}, includePoints = true) {
+  const evaluationStart = measureStart();
   const params = {...formula.params, ...edit.params};
   const variables = {...params, t, phase: t / work.duration, pi: Math.PI};
   const effective = {};
@@ -108,23 +158,31 @@ export function evaluateFormula(formula, t, work, edit = {}, includePoints = tru
   Object.assign(variables, frame.params);
   const local = frame.local ?? formula.localExpressions?.map((item) => evaluate(item, variables)) ?? identity;
   const parent = frame.parent ?? formula.parentExpressions?.map((item) => evaluate(item, variables)) ?? identity;
+  if (![...Object.values(effective), ...local, ...parent].every(Number.isFinite)) throw new RangeError('実効値・変換の有限値を確認してください。');
   const originalVisibility = frame.visible ?? (formula.visibleExpression === undefined || Boolean(evaluate(formula.visibleExpression, variables)));
   const visible = edit.hidden === undefined ? originalVisibility : !edit.hidden;
   const domain = edit.domain ?? frame.domain ?? formula.domain;
   const fullDomain = domain.every((n, i) => n === formula.domain[i]);
+  measureEnd('evaluation', evaluationStart);
   const elements = formula.elements.map((element) => {
     const geometry = edit.expression === undefined ? element.geometry : {...element.geometry, y: edit.expression};
     const style = {...element.style, ...frame.style, ...edit.style};
-    const common = {id: element.id, geometry, style, closed: Boolean(element.closed && fullDomain)};
+    const elementLocal = element.localExpressions?.map((item) => evaluate(item, variables)) ?? identity;
+    if (!elementLocal.every(Number.isFinite)) throw new RangeError('描画要素の変換が有限ではありません。');
+    const common = {id: element.id, geometry, style, local: elementLocal, closed: Boolean(element.closed && (fullDomain || geometry.kind === 'area'))};
     if (!includePoints) return common;
+    const coordinateStart = measureStart();
     const rawPoints = geometryPoints(geometry, domain, variables);
-    const points = rawPoints.map((point) => applyMatrix(applyMatrix(point, local), parent));
+    measureEnd('coordinates', coordinateStart);
+    const transformStart = measureStart();
+    const points = rawPoints.map((point) => applyMatrix(applyMatrix(applyMatrix(point, elementLocal), local), parent));
+    measureEnd('transform', transformStart);
     if (points.some((point) => point.some((value) => !Number.isFinite(value) || Math.abs(value) > 10000))) {
       throw new RangeError('描画範囲内の有限値を指定してください。');
     }
     return {...common, rawPoints, points};
   });
-  return {id: formula.id, t, domain, params, effective, local, parent, elements, visible};
+  return {id: formula.id, t, domain, params, effective, local, parent, elements, visible, variables};
 }
 
 export function expressionLatex(geometry) {
@@ -134,6 +192,7 @@ export function expressionLatex(geometry) {
       + ',\\quad (r_x,r_y)=' + vectorLatex(geometry.radii) + ',\\quad \\theta=' + latex(geometry.angle ?? 0);
     case 'explicit': return 'y=' + latex(geometry.y, 'x');
     case 'parametric': return 'x(u)=' + latex(geometry.x) + ',\\qquad y(u)=' + latex(geometry.y);
+    case 'area': return latex(geometry.top, 'x') + '\\le y\\le ' + latex(geometry.bottom, 'x');
     case 'polyline': return 'P_j(u)=(1-u)P_j+uP_{j+1}';
     default: return '';
   }
@@ -159,14 +218,111 @@ function equal(a, b) {
 }
 
 export function compare(a, b) {
+  const expression = ({geometry}) => {
+    const {samples, ...shape} = geometry;
+    return shape;
+  };
   const fields = {
-    expression: [a.elements.map(({geometry}) => geometry), b.elements.map(({geometry}) => geometry)],
-    coefficients: [a.params, b.params], domain: [a.domain, b.domain], time: [a.effective, b.effective],
-    local: [a.local, b.local], parent: [a.parent, b.parent], visibility: [a.visible, b.visible],
+    expression: [a.elements.map(expression), b.elements.map(expression)],
+    coefficients: [a.params, b.params], domain: [a.domain, b.domain], effective: [a.effective, b.effective],
+    local: [[a.local, ...a.elements.map((element) => element.local)], [b.local, ...b.elements.map((element) => element.local)]],
+    parent: [a.parent, b.parent], visibility: [a.visible, b.visible],
     style: [a.elements.map(({style}) => style), b.elements.map(({style}) => style)],
   };
-  return Object.entries(fields).filter(([key, [before, after]]) => !equal(before, after) && (key !== 'time' || a.t !== b.t))
+  const changed = Object.entries(fields).filter(([, [before, after]]) => !equal(before, after))
     .map(([key, [before, after]]) => ({key, before, after}));
+  if (a.t !== b.t && changed.some(({key}) => ['effective', 'local', 'parent', 'domain', 'visibility', 'style'].includes(key))) {
+    changed.unshift({key: 'time', before: a.t, after: b.t});
+  }
+  return changed;
+}
+
+function trajectory(geometry, variables) {
+  const point = (items) => items.map((item) => evaluate(item, variables));
+  const interpolate = ([a, b], u) => [a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])];
+  if (geometry.kind === 'bezier' || geometry.points && ['manual', 'polyline'].includes(geometry.kind)) {
+    const cubic = geometry.kind === 'bezier';
+    const points = cubic ? null : geometry.points.map(point);
+    const pieces = cubic ? (geometry.segments ?? [geometry.points]).map((segment) => segment.map(point))
+      : points.slice(1).map((end, i) => [points[i], end]);
+    return {layout: geometry.kind + ':' + pieces.length, tracks: [(u) => {
+      const value = u * pieces.length;
+      const piece = Math.min(pieces.length - 1, Math.floor(value));
+      return (cubic ? bezierPoint : interpolate)(pieces[piece], value - piece);
+    }]};
+  }
+  if (geometry.kind === 'ellipse') {
+    const [rx, ry] = point(geometry.radii);
+    const angle = evaluate(geometry.angle ?? 0, variables);
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const matrix = [c, s, -s, c, ...point(geometry.center)];
+    return {layout: 'ellipse', tracks: [(u) => applyMatrix([rx * Math.cos(u), ry * Math.sin(u)], matrix)]};
+  }
+  const scope = {...variables};
+  const at = (fun) => (u) => {
+    scope.x = scope.u = u;
+    return fun(u);
+  };
+  if (geometry.kind === 'area') return {layout: 'area', tracks: ['top', 'bottom'].map((key) => at((u) => [u, evaluate(geometry[key], scope)]))};
+  return {layout: geometry.kind, tracks: [at((u) => [geometry.kind === 'explicit' ? u : evaluate(geometry.x, scope), evaluate(geometry.y, scope)])]};
+}
+
+export function coordinateTracks(frame, element) {
+  const route = trajectory(element.geometry, frame.variables);
+  const transform = (point) => applyMatrix(applyMatrix(applyMatrix(point, element.local), frame.local), frame.parent);
+  return {layout: route.layout, at: route.tracks.map((track) => (u) => transform(track(u)))};
+}
+
+export function compareSampling(a, b) {
+  function count(geometry, domain) {
+    if (geometry.kind === 'bezier' || ['manual', 'polyline'].includes(geometry.kind)) {
+      const cubic = geometry.kind === 'bezier';
+      const pieces = cubic ? (geometry.segments?.length ?? 1) : geometry.points.length - 1;
+      const lo = Math.max(0, Math.floor(domain[0] * pieces));
+      const hi = Math.min(pieces, Math.ceil(domain[1] * pieces));
+      return hi > lo ? 1 + (hi - lo) * (cubic ? geometry.samples ?? 16 : 1) : 0;
+    }
+    const fallback = geometry.kind === 'ellipse' ? 48 : geometry.kind === 'area' ? 72 : 56;
+    return ((geometry.samples ?? fallback) + 1) * (geometry.kind === 'area' ? 2 : 1);
+  }
+  const describe = (state) => ({domain: state.domain, grids: state.elements.map((item) => ({
+    id: item.id, requested: item.geometry.samples ?? null, points: item.points?.length ?? count(item.geometry, state.domain),
+  }))});
+  const before = describe(a), after = describe(b);
+  return equal(before, after) ? undefined : {key: 'sampling', before, after};
+}
+
+export function compareCoordinates(a, b) {
+  const common = [Math.max(a.domain[0], b.domain[0]), Math.min(a.domain[1], b.domain[1])];
+  if (common[0] > common[1]) return {key: 'incomparable', before: a.domain, after: '共通パラメーター区間なし'};
+  const pairs = a.elements.map((item) => [item, b.elements.find((next) => next.id === item.id)]);
+  if (pairs.length !== b.elements.length || pairs.some(([, next]) => !next)) {
+    return {key: 'incomparable', before: a.elements.length, after: '描画要素IDの対応なし'};
+  }
+  let max = 0, shape = 0, first;
+  const world = (point, item, model) => applyMatrix(applyMatrix(applyMatrix(point, item.local), model.local), model.parent);
+  for (const [before, after] of pairs) {
+    const firstRoute = trajectory(before.geometry, a.variables);
+    const secondRoute = trajectory(after.geometry, b.variables);
+    if (firstRoute.layout !== secondRoute.layout) {
+      return {key: 'incomparable', before: firstRoute.layout, after: secondRoute.layout};
+    }
+    firstRoute.tracks.forEach((route, i) => {
+      const next = secondRoute.tracks[i];
+      for (let index = 0; index <= 32; index++) {
+        const u = common[0] + (common[1] - common[0]) * index / 32;
+        const p = route(u), q = next(u);
+        const start = world(p, before, a), finish = world(q, after, b);
+        shape = Math.max(shape, Math.hypot(q[0] - p[0], q[1] - p[1]));
+        max = Math.max(max, Math.hypot(finish[0] - start[0], finish[1] - start[1]));
+        if (!first && !equal(start, finish)) first = {u, start, finish};
+      }
+    });
+  }
+  if (first) return {key: 'coordinates',
+    before: {common, point: first?.start, u: first?.u},
+    after: {common, point: first?.finish, u: first?.u, maxDisplacement: max, shapeDisplacement: shape, probesPerTrack: 33}};
+  if (shape > EPSILON) return {key: 'shape', before: {common}, after: {common, maxDisplacement: shape, probesPerTrack: 33}};
 }
 
 const plain = (value) => value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
@@ -220,9 +376,8 @@ export function validateEdit(formula, candidate, work) {
     if (typeof candidate.hidden !== 'boolean') throw new TypeError('表示設定を確認してください。');
     edit.hidden = candidate.hidden;
   }
-  for (const time of [0, work.duration * .37, work.duration / 2, work.duration]) {
-    evaluateFormula(formula, time, work, edit);
-  }
+  certifyEdit(formula, edit, work);
+  evaluateFormula(formula, 0, work, edit);
   return edit;
 }
 

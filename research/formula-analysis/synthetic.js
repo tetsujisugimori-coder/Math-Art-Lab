@@ -16,7 +16,7 @@ const makeFormula = (count, index) => {
   };
 };
 
-export const syntheticCounts = [100, 500, 1000, 5000];
+export const syntheticCounts = [100, 500, 1000, 5000, 10000];
 
 export function makeSynthetic(count) {
   if (!syntheticCounts.includes(count)) throw new RangeError('既定の件数を選んでください。');

@@ -58,7 +58,7 @@ test('time effects and parent transforms have distinct classifications and cycle
   const eye = formula(cat, 'eyes-01');
   const initial = evaluateFormula(eye, 0, cat);
   const peak = evaluateFormula(eye, .37 * cat.duration, cat);
-  assert.deepEqual(compare(initial, peak).map(({key}) => key), ['time']);
+  assert.deepEqual(compare(initial, peak).map(({key}) => key), ['time', 'effective']);
   assert.deepEqual(compare(initial, evaluateFormula(eye, cat.duration, cat)), []);
   assert.notEqual(initial.effective.opening, peak.effective.opening);
 
