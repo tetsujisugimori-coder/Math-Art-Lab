@@ -253,6 +253,46 @@ function latticeSail(get, work) {
     ]};
 }
 
+function witnessUnavailable(work, label) {
+  return {box:work.viewBox, lines:[], markers:[], observations:[
+    missing(label, '基準の定義域 [0,1] を一部変更したか、対象を非表示にしています。'),
+  ]};
+}
+
+function inverseWitness(get, work) {
+  const meta = get('ray');
+  if (!meta.visible || meta.domain[0] !== 0 || meta.domain[1] !== 1) return witnessUnavailable(work,'反転の距離積');
+  const ray = get('ray', true);
+  const [center, image, original] = ray.elements[0].points;
+  const R = ray.params.lens;
+  const product = equalCoordinates(center, image) * equalCoordinates(center, original);
+  const [px, py] = original.map((value, i) => value - center[i]);
+  const scale = R ** 2 / (px ** 2 + py ** 2);
+  const predicted = [center[0] + px * scale, center[1] + py * scale];
+  return {box:work.viewBox, lines:[{id:ray.id,points:[center,image,original],role:'connection'}],
+    markers:[{point:original,role:'reference'},{point:image,role:'connection'}],
+    observations:[
+      property('描画された二点の中心距離の積', product, R ** 2, '作品座標単位²'),
+      property('反転式で予測した点と描画座標のずれ', equalCoordinates(predicted,image), 0),
+      statement('表示式の距離積', '原形の入力円は中心を通りません。p≠0 で q=R²p/(p·p) を適用した実数モデルでは |p||q|=R²。描画の個別観測は別欄に表示します。'),
+    ]};
+}
+
+function focusWitness(get, work) {
+  const meta = get('strings');
+  if (!meta.visible || meta.domain[0] !== 0 || meta.domain[1] !== 1) return witnessUnavailable(work,'二焦点の距離和');
+  const strings = get('strings', true);
+  const [[left, travelerL],[right, travelerR]] = strings.elements.map(({points})=>points);
+  const sum = equalCoordinates(left, travelerL) + equalCoordinates(right, travelerR);
+  return {box:work.viewBox, lines:strings.elements.map(({points})=>({id:strings.id,points,role:'connection'})),
+    markers:[{point:left,role:'reference'},{point:right,role:'reference'},{point:travelerL,role:'connection'}],
+    observations:[
+      property('描画された二本の長さの和', sum, 464),
+      property('二本の端点のずれ', equalCoordinates(travelerL,travelerR), 0),
+      statement('表示式の二焦点距離', 'c<a、b²=a²−c² とすると角度 u における二本の長さは a±c cos u。表示した楕円式での和は 2a。'),
+    ]};
+}
+
 export function observeProperties(work, edits, time, selection, direction = Math.PI / 2) {
   const formulas = new Map(work.formulas.map((formula) => [formula.id, formula]));
   const get = (suffix, includePoints=false) => {
@@ -268,6 +308,8 @@ export function observeProperties(work, edits, time, selection, direction = Math
   if (work.id === 'polar-crossing') return navigation(get,work);
   if (work.id === 'ruled-glass') return ruledGlass(get,work);
   if (work.id === 'lattice-sail') return latticeSail(get,work);
+  if (work.id === 'amber-inversion') return inverseWitness(get,work);
+  if (work.id === 'nocturnal-foci') return focusWitness(get,work);
   const formula = work.formulas.find(({id}) => id === selection) ?? work.formulas.find(({motion}) => motion.length);
   if (!formula) return {observations: [missing('数式観測', '動作式または対象の選択がありません')], lines: [], markers: [], box: work.viewBox};
   const frame = evaluateFormula(formula, time, work, edits[formula.id], false);

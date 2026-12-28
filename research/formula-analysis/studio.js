@@ -8,6 +8,8 @@ import {phase4Works} from './phase4-works.js';
 import {phase5Works} from './phase5-works.js';
 import {phase6Works} from './phase6-works.js';
 import {phase7Artworks} from './phase7-artworks.js';
+import {phase8Artworks} from './phase8-artworks.js';
+import {phase9Artworks} from './phase9-artworks.js';
 import {installProofLab} from './phase7-proof-lab.js';
 import {replayWorker} from './phase7-replay-client.js';
 import {Journal, historyBytes} from './history.js';
@@ -27,7 +29,7 @@ import {measureStart,measureEnd} from './phase6-timing.js';
 import {paintPreview,rasterDifference,previewWidth,previewHeight} from './phase6-raster.js';
 import {changedEdits} from './phase5-cache.js';
 
-const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works, ...phase7Artworks];
+const works = [...animalWorks, ...ukiyoeWorks, ...originalWorks, ...phase4Works, ...phase5Works, ...phase6Works, ...phase7Artworks, ...phase8Artworks, ...phase9Artworks];
 
 const $ = (id) => document.getElementById(id);
 const frameSize = 1 / 30;
@@ -102,7 +104,10 @@ const selected = () => formulas.get(ui.selection);
 const observationLabels = {proven: '数学的に保証済み', sampled: '数値観測', tolerance: '許容誤差内', broken: '不成立', unobserved: '未観測・未証明'};
 const propertyStyles = {curve: '#314f51', connection: '#a33a21', reference: '#62418a', tangent: '#005d32'};
 const focusFormulas = {'twilight-catenary': 'main-cable', 'constant-width-moon': 'outline', 'cassini-loom': 'front', 'seasonal-shadow': 'yearline',
-  'cycloid-race':'cycloid','polar-crossing':'great-circle','ruled-glass':'witness','lattice-sail':'sail'};
+  'cycloid-race':'cycloid','polar-crossing':'great-circle','ruled-glass':'witness','lattice-sail':'sail',
+  'amber-inversion':'ray','nocturnal-foci':'strings'};
+const phase8WorkIds = new Set(phase8Artworks.map(({id})=>id));
+const phase9WorkIds = new Set(phase9Artworks.map(({id})=>id));
 
 const frameStamp = (generation=editGeneration) => ({artwork:ui.work.id,model:ui.journal.model,generation,
   drawingTime:ui.time,equationTime:timeOfWork()});
@@ -339,6 +344,42 @@ function setPanel(name) {
   ui.panel = name;
   panel.dataset.panel = name;
   for (const button of mobile.querySelectorAll('button')) button.setAttribute('aria-pressed', button.dataset.panel === name);
+  if (!ui.playing) updateAnimalGuide();
+}
+
+function updateAnimalGuide() {
+  const guide = $('animal-guide');
+  const stageNote = $('animal-observation-stage');
+  stageNote.hidden = guide.hidden || !guide.open;
+  if (guide.hidden || !guide.open) return;
+  const target = $('animal-guide-observation');
+  const show = (text) => { target.textContent = text; stageNote.textContent = text; };
+  if (ui.playing) { show('再生中。一時停止すると、選んだ式と0秒の違いを表示します。'); return; }
+  const formula = selected() && inCondition(selected());
+  if (!formula) { show('式か線を選ぶと、部位と停止時の変化をここに表示します。'); return; }
+  try {
+    const time = timeOfWork();
+    const before = evaluateFormula(formula, 0, ui.work, getEdit(formula.id), false);
+    const after = evaluateFormula(formula, time, ui.work, getEdit(formula.id), false);
+    const changes = compare(before, after).filter(({key}) => key !== 'time');
+    const coordinate = compareCoordinates(before, after);
+    const values = changes.find(({key}) => key === 'effective');
+    const current = values ? Object.entries(after.effective).map(([key,value]) => key + '=' + describeNumber(value)).join('、') : '';
+    const lines = stage.rendered(formula.id);
+    const drawn = after.visible && lines.some(({displayed,path}) => displayed && path);
+    const highlighted = drawn && $('stage').getClientRects().length > 0 && !['view', 'build'].includes(ui.mode);
+    const visibleText = highlighted ? '選択線を図で強調しています。' : '現在の画面では選択線の強調を見られません。';
+    let observation = time === 0 ? '式の時刻は0秒です。' + (time !== ui.time ? '作品の動作を選ぶと式の時刻も変わります。' : '時刻を動かすと0秒と比較できます。')
+      : coordinate?.key === 'coordinates' ? '対応する33点の比較で、配置後の座標が最大 ' + describeNumber(coordinate.after.maxDisplacement) + ' 作品座標単位変わりました。'
+      : coordinate?.key === 'shape' ? '対応する33点の比較で、局所形状が変わりました。'
+      : coordinate?.key === 'incomparable' ? '対応する座標を比較できません。'
+      : '対応する33点の比較では座標の変化は検出されませんでした。';
+    if (changes.length) observation += ' 式の状態：' + changes.map(({key}) => labels[key] ?? key).join('、') + 'が変化。';
+    if (current) observation += ' 現在の実効値：' + current + '。';
+    const clock = time === ui.time ? second(time) : '表示 ' + second(ui.time) + ' ／ 作品の式 ' + second(time);
+    const rawNote = $('assembly-space').value === 'raw' ? ' 図は基本曲線、座標の比較は配置後です。' : '';
+    show(formula.part + ' ／ ' + formula.name + ' · ' + clock + '。' + observation + visibleText + rawNote);
+  } catch (error) { show('選択式の変化を確認できません：' + error.message); }
 }
 
 function selectFormula(id, fromStage = false) {
@@ -360,6 +401,7 @@ function selectFormula(id, fromStage = false) {
   renderCause();
   renderWindow();
   renderProperties(true);
+  updateAnimalGuide();
 }
 
 const stage = createStage($('stage'), (ids) => {
@@ -515,7 +557,8 @@ function renderStage(frames) {
     view: [view[0] + pan[0], view[1] + pan[1], view[2], view[3]], dim: !['view', 'build'].includes(ui.mode), cull: true,
     assembly: ui.mode === 'build' ? assemblyFrame(buildSteps, pos) : null,
     renderer: $('renderer').value, heat: ui.mode === 'motion' ? heatMarks : null,stamp:frameStamp(),
-    detail:$('display-detail').checked, frames: frames instanceof Map ? frames : undefined, trace: $('display-work').checked});
+    detail:$('display-detail').checked, frames: frames instanceof Map ? frames : undefined, trace: $('display-work').checked,
+    forceAll:$('research-force-all').checked});
   $('display-work-status').hidden = !used;
   if (used) {
     const paintOnly = used.painted.length - used.evaluated.length;
@@ -540,6 +583,7 @@ function renderStage(frames) {
   $('selection-label').hidden = !formula || ui.mode === 'view';
   if (formula) $('selection-label').textContent = '選択中　' + formula.part + ' ／ ' + formula.name + ' · ' + formula.id;
   renderSecondary(edition);
+  if (!ui.playing) updateAnimalGuide();
 }
 
 function compareFrames(a, b, before = ui.edits, after = ui.edits, condition = ui.category, includeCoordinates = true) {
@@ -1093,12 +1137,14 @@ function pause(record = true) {
   $('play').disabled = false;
   $('pause').disabled = true;
   if (active && record) refreshComparison(true);
+  updateAnimalGuide();
 }
 
 function start() {
   if (ui.playing) return;
   if (ui.time >= ui.work.duration) setTime(0);
   ui.playing = true;
+  updateAnimalGuide();
   ui.workerFailed = false;
   ui.previewAt = -Infinity;
   $('worker-replay-status').textContent = '';
@@ -1222,6 +1268,7 @@ function changeWork(id) {
   if (!lookup.has(id)) lookup.set(id, makeSynthetic(Number(id.replace('synthetic-', ''))));
   workEdits.set(ui.work.id, {edits: ui.edits, undo: ui.undo, redo: ui.redo, journal: ui.journal});
   ui.work = lookup.get(id);
+  $('animal-guide').hidden = !['cat', 'frog'].includes(id);
   const synthetic = id.startsWith('synthetic-');
   $('exit-synthetic').hidden = !synthetic;
   if (!synthetic) ui.lastArtwork = id;
@@ -1615,7 +1662,7 @@ controls.append(...researchOptions.map((option) => option.cloneNode(true)));
 $('research-count').append(...researchOptions);
 picker.append(controls);
 picker.addEventListener('change', () => changeWork(picker.value));
-$('featured-works').append(...phase7Artworks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
+$('featured-works').append(...phase9Artworks.map((work) => action(work.title, 'open-feature', {'data-id': work.id})));
 installProofLab();
 $('proof-entrance').addEventListener('click', (event) => {
   event.preventDefault();
@@ -1709,7 +1756,7 @@ $('property-export').addEventListener('click', () => {
   const scope=focusFormulas[ui.work.id] ? 'artwork' : 'formula';
   const ids=[...new Set(observation.current.lines.flatMap(({id})=>id ? [id] : []))];
   const packet=$('property-legacy').checked ? payload : {version:'math-art-scouter/2',specification:'math-art-properties/1',
-    edition:{head,tree,distribution:'formula-analysis-phase7-'+head.slice(0,12)},
+    edition:{head,tree,distribution:'formula-analysis-phase9-'+head.slice(0,12)},
     sequence:++sequence,frame:frameStamp(),observationTime:observation.time,observedAt:observation.observedAt,renderer:$('stage').dataset.renderer,
     presentation:{condition:ui.category,viewBox:$('stage').getAttribute('viewBox')?.split(' ').map(Number),
       graph:ui.graph,dpr:devicePixelRatio,detailed:$('display-detail').checked,
@@ -1720,7 +1767,7 @@ $('property-export').addEventListener('click', () => {
       effective:payload.effective},comparison:payload.comparison,coordinates:observation.current.lines,
     readings:observation.current.observations.map((row)=>({...row,scope,formulaId:scope==='formula'?formula?.id??null:null,
       route:row.status==='proven'?'closed-form':'model-coordinates',
-      evidence:'docs/formula-analysis-phase7/implementation.md'}))};
+      evidence:phase9WorkIds.has(ui.work.id) ? 'docs/formula-analysis-phase9/preparation.md' : phase8WorkIds.has(ui.work.id) ? 'docs/formula-analysis-phase8/implementation.md' : 'docs/formula-analysis-phase7/implementation.md'}))};
   $('property-panel').dispatchEvent(new CustomEvent('math-art-observation', {detail: packet, bubbles: true}));
   download(ui.work.id + '-scouter.json', JSON.stringify(packet, null, 2));
 });
@@ -1757,6 +1804,15 @@ $('help-toggle').addEventListener('click', () => {
   $('help').hidden = !$('help').hidden;
   $('help-toggle').setAttribute('aria-expanded', !$('help').hidden);
 });
+$('animal-guide').addEventListener('toggle', updateAnimalGuide);
+window.addEventListener('resize', () => { if (!ui.playing) updateAnimalGuide(); });
+$('guide-play').addEventListener('click', () => { $('play').scrollIntoView({block:'center'}); $('play').focus({preventScroll:true}); });
+$('guide-list').addEventListener('click', () => { setMode('analysis'); setPanel('library'); $('search').scrollIntoView({block:'center'}); $('search').focus({preventScroll:true}); });
+$('guide-stage').addEventListener('click', () => { setMode('analysis'); setPanel('stage'); $('stage').scrollIntoView({block:'center'}); $('stage').focus({preventScroll:true}); });
+$('guide-example').addEventListener('click', () => {
+  setMode('analysis'); setPanel('stage'); selectFormula(ui.work.id === 'cat' ? 'cat-eyes-01' : 'frog-body-01');
+  $('stage').scrollIntoView({block:'center'}); $('stage').focus({preventScroll:true});
+});
 $('close-hits').addEventListener('click', () => { $('hit-choices').hidden = true; $('stage').focus(); });
 $('stage').addEventListener('keydown', (event) => { if (event.key === 'Escape') $('hit-choices').hidden = true; });
 $('hit-choices').addEventListener('keydown', (event) => {
@@ -1765,6 +1821,7 @@ $('hit-choices').addEventListener('keydown', (event) => {
 $('clear-selection').addEventListener('click', () => {
   ui.selection = ''; $('solo').checked = false; renderInspector(); renderList(); renderTree(); renderStage(); renderTracks();
   renderProperties(true);
+  updateAnimalGuide();
 });
 for (const id of ['search', 'filter', 'sort']) $(id).addEventListener(id === 'search' ? 'input' : 'change', () => { ui.page = 0; renderList(); });
 $('list-prev').addEventListener('click', () => { ui.page--; renderList(); });
@@ -1772,6 +1829,7 @@ $('list-next').addEventListener('click', () => { ui.page++; renderList(); });
 $('painting-view').addEventListener('click', () => { ui.graph = false; $('assembly-space').value = 'scene'; renderModeButtons(); renderStage(); });
 $('graph-view').addEventListener('click', () => { ui.graph = true; renderModeButtons(); renderStage(); });
 for (const id of ['solo', 'overlay']) $(id).addEventListener('change', renderStage);
+$('research-force-all').addEventListener('change', () => { pause(); renderStage(); });
 $('zoom-in').addEventListener('click', () => zoom(.76));
 $('zoom-out').addEventListener('click', () => zoom(1 / .76));
 $('zoom-reset').addEventListener('click', () => { ui.view = null; renderStage(); });
@@ -1891,5 +1949,5 @@ for (const [button, input] of [['set-a', 'time-a'], ['set-b', 'time-b']]) $(butt
   $('compare-mode').value = 'ab';
   refreshComparison(true);
 });
-if (document.documentElement.dataset.revision) $('edition').textContent = '第7次 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
+if (document.documentElement.dataset.revision) $('edition').textContent = '第9次 操作案内候補 ' + document.documentElement.dataset.revision.slice(0, 12) + ' · 観測 v2／履歴 v3／制作順 v1';
 changeWork(works[0].id);

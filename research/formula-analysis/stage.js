@@ -123,7 +123,8 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     const key = JSON.stringify([view, graph]);
     const viewChanged = key !== viewKey;
     const active = overlay ? new Set([selection, ...pins]) : new Set([selection]);
-    const preserve = work.id === 'ruled-glass' || work.id === 'lattice-sail';
+    // Real-work topology has not been qualified against adaptive simplification.
+    const preserve = !work.id.startsWith('synthetic-');
     const tolerance = detail ? .35 * Math.max(view[2] / Math.max(stage.clientWidth,1),view[3] / Math.max(stage.clientHeight,1)) : 0;
     const appearance = JSON.stringify([graph, raw, [...active], solo, count, unit, dim, Boolean(assembly), cull,
       assembly?.key, cull ? key : null,tolerance]);
@@ -158,6 +159,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     const raster = [];
     for (const {formula, index} of candidates) {
       const updated = updates.has(formula.id);
+      if (sparse && !updated) continue;
       if (updated) cache.set(formula.id, updates.get(formula.id));
       const {frame} = cache.get(formula.id);
       const included = (assembly || (unit === 'group' ? includedParts.has(formula.partId) : index < count))
@@ -192,7 +194,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
         if (on) {
           if (surface && renderer !== 'svg' && !graph) raster.push(node);
           const box = raw ? element.rawExtent : element.screenExtent;
-          if (formula.kind !== 'manual' && Number(node.getAttribute('opacity')) > 0) {
+          if (formula.kind !== 'manual' && element.style.opacity > 0) {
             rows.push({formula, node, element, points:sourcePoints, box});
           }
           if (mark && formula.kind !== 'manual') highlighted.push(svg('path', {'data-heat': mark.category, d: node.getAttribute('d'),
@@ -207,7 +209,10 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     }
     measureEnd('svg',svgStart);
     const indexStart=measureStart();
-    if (index && sparse) for (const entry of candidates) index.set(entry.index, visible.get(entry.index));
+    if (index && sparse) for (const id of updates.keys()) {
+      const {index: order} = entries.get(id);
+      index.set(order, visible.get(order));
+    }
     measureEnd('index',indexStart);
     const activeRenderer = surface?.paint(graph ? 'svg' : renderer, view, raster) ?? 'svg';
     stage.dataset.renderer = activeRenderer;
@@ -221,7 +226,7 @@ export function createStage(stage, onSelect, {hybrid = false} = {}) {
     if (trace) return {
       model: work.formulas.length,
       evaluated: [...updates.keys()],
-      painted: candidates.map(({formula}) => formula.id),
+      painted: (sparse ? [...updates.keys()] : candidates.map(({formula}) => formula.id)),
       edited: affected,
       workerValues: frames ? [...updates.keys()].filter((id) => frames.has(id)).length : 0,
     };

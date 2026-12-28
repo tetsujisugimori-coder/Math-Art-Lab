@@ -17,14 +17,14 @@ const disk = (center, radius, style, samples = 40) => layer({ kind: 'ellipse', c
 const trace = ([x, y], style, samples, closed = false) => layer({ kind: 'parametric', x, y, samples }, style, closed);
 const tint = (top, bottom, fill, samples = 60) => layer({ kind: 'area', top, bottom, samples }, color(fill), true);
 
-function createArtwork({ controls, groups, ...work }) {
+export function createArtwork({ controls, groups, sourceReference = 'research/formula-analysis/phase7-artworks.js', ...work }) {
   const paramLabels = Object.fromEntries(Object.entries(controls).map(([name, input]) => [name, input.label]));
   const formulas = groups.flatMap(({ id: groupId, parts }) => parts.flatMap(({ id: partId, name: part, records }) =>
     records.map(({ id: key, domain = [0, 1], keys = [], motion = [], elements, ...definition }) => {
       const id = `${work.id}-${key}`;
       return {
         schemaVersion: 1, id, formulaId: id, artworkId: work.id, groupId, partId, part,
-        sourceReference: 'research/formula-analysis/phase7-artworks.js', units: '作品座標・下向きが正',
+        sourceReference, units: '作品座標・下向きが正',
         kind: elements[0].geometry.kind, domain, motion, paramLabels,
         params: Object.fromEntries(keys.map((name) => [name, controls[name].initial])),
         paramLimits: Object.fromEntries(keys.map((name) => [name, controls[name].range])),
