@@ -51,7 +51,9 @@ export function mountCooperation(root:HTMLElement):()=>void{
   }
   function refresh(){
     main.dataset.generation=String(left.generation);main.dataset.playing=String(playing);$('#cl-generation').textContent=`/ ${left.generation}世代`;
-    $('#cl-play').textContent=playing?'停止':'開始';$<HTMLButtonElement>('#cl-step').disabled=playing;
+    const play=$<HTMLButtonElement>('#cl-play'),playLabel=playing?'停止':'開始';
+    if(play.textContent!==playLabel)play.textContent=playLabel;
+    $<HTMLButtonElement>('#cl-step').disabled=playing;
     $('#cl-status').textContent=`${playing?'実行中':'停止中'} · 両条件は確定世代で描画・集計します。`;
     const m=left.metrics,c=left.config;$('#cl-summary').textContent=`A：協力者 ${m.cooperators}人 / 裏切り者 ${m.defectors}人、協力率 ${pct(m.rate)}、変更 ${m.changed}人。`;
     $('#cl-classification').textContent=`A：${classification(c)}。追加条件 2R>T+S：${2*c.R>c.T+c.S?'成立':'不成立'}（${2*c.R} ${2*c.R>c.T+c.S?'>':'≤'} ${c.T+c.S}）。${right?`B：${classification(right.config)}。2R>T+S：${2*right.config.R>right.config.T+right.config.S?'成立':'不成立'}。`:''}`;
