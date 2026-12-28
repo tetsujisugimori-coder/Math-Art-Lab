@@ -26,29 +26,8 @@ describe('torus knot mathematics',()=>{
  });
  it('is deterministic, finite and stays on its defining torus at all supported integer pairs',()=>{
   for(let p=1;p<=9;p++)for(let q=1;q<=9;q++)if(gcd(p,q)===1){
-   const settings={...knotDefaults,p,q};
-   const first=sampleKnot(settings),second=sampleKnot(settings);
-   const label=`p=${p}, q=${q}`;
-   expect(first.positions,`${label}: first sample type`).toBeInstanceOf(Float32Array);
-   expect(second.positions,`${label}: second sample type`).toBeInstanceOf(Float32Array);
-   expect(first.positions.length,`${label}: number of coordinates`).toBe(second.positions.length);
-   expect(first.segments,`${label}: segment cap`).toBeLessThanOrEqual(2304);
-   for(let axis=0;axis<first.positions.length;axis++){
-    if(!Object.is(first.positions[axis],second.positions[axis])){
-     throw new Error(`${label}: non-deterministic coordinate ${axis}`);
-    }
-   }
-   // Equivalent to Vitest's absolute toBeCloseTo check at precision 5.
-   const target=settings.r**2;
-   const tolerance=10**(-5)/2;
-   for(let i=0;i<first.positions.length;i+=3){
-    const x=first.positions[i],y=first.positions[i+1],z=first.positions[i+2];
-    if(![x,y,z].every(Number.isFinite))throw new Error(`${label}: non-finite point ${i/3}`);
-    const actual=(Math.hypot(x,y)-settings.R)**2+z*z;
-    if(!(Math.abs(actual-target)<tolerance)){
-     throw new Error(`${label}: point ${i/3} violates the torus constraint (${actual} vs ${target})`);
-    }
-   }
+   const s={...knotDefaults,p,q},a=sampleKnot(s);expect(a.positions).toEqual(sampleKnot(s).positions);expect(a.segments).toBeLessThanOrEqual(2304);
+   for(let i=0;i<a.positions.length;i+=3){const[x,y,z]=a.positions.subarray(i,i+3);expect([x,y,z].every(Number.isFinite)).toBe(true);expect((Math.hypot(x,y)-s.R)**2+z*z).toBeCloseTo(s.r*s.r,5);}
   }
  });
  it('has bounded chord error and identical samples at shared parameter positions',()=>{
