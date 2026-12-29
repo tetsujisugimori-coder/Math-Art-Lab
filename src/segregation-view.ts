@@ -72,7 +72,9 @@ export function mountSegregation(root:HTMLElement):()=>void{
     if(city.status!=='active')pause();main.dataset.step=String(city.step);main.dataset.moves=String(city.moves);main.dataset.playing=String(playing);main.dataset.seed=String(city.config.seed);
     $('#sm-step-label').textContent=`/ ${city.step.toLocaleString()} 判断`;
     $('#sm-status').textContent=`${playing?'再生中':'一時停止'} · ${statusText[city.status]}。移動不能の確認 ${city.blocked.length}/${city.metrics.unhappy}人。`;
-    $('#sm-play').textContent=playing?'一時停止':'再生';$<HTMLButtonElement>('#sm-play').disabled=city.status!=='active'||lessonIndex===0||lessonIndex===1;
+    const play=$<HTMLButtonElement>('#sm-play'),playLabel=playing?'一時停止':'再生';
+    if(play.textContent!==playLabel)play.textContent=playLabel;
+    play.disabled=city.status!=='active'||lessonIndex===0||lessonIndex===1;
     $<HTMLButtonElement>('#sm-step').disabled=playing||city.status!=='active'||lessonIndex===0||lessonIndex===1;
     const m=city.metrics;$('#sm-satisfaction').textContent=percent(m.satisfaction);$('#sm-unhappy').textContent=`${m.unhappy} 人`;$('#sm-adjacency').textContent=percent(m.adjacency);$('#sm-moves').textContent=`${city.moves} 回`;$('#sm-step-count').textContent=String(city.step);$('#sm-largest').textContent=`${m.largest} 人`;
     $('#sm-population').textContent=`実数：赤 ${m.red}人 ／ 青 ${m.blue}人 ／ 空き家 ${m.empty}軒。隣接ペア：同色 ${m.samePairs}組 / 居住中 ${m.pairs}組。`;

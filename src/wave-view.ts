@@ -35,7 +35,10 @@ export function mountWave(root:HTMLElement):()=>void{
  function sync(){
   const s=state.settings,p=state.point,v=evaluate(s,p,state.time),k=2*Math.PI/s.wavelength,phi=radians(s.phase);
   marker('source-a',-s.distance/2,0);marker('source-b',s.distance/2,0);marker('point',p.x,p.y);
-  $<HTMLSelectElement>('#wave-mode').value=state.mode;$<HTMLSelectElement>('#wave-preset').value=presetFor(s);$('#wave-play').textContent=state.playing?'一時停止':'再生';$<HTMLButtonElement>('#wave-step').disabled=state.playing;
+  $<HTMLSelectElement>('#wave-mode').value=state.mode;$<HTMLSelectElement>('#wave-preset').value=presetFor(s);
+  const play=$<HTMLButtonElement>('#wave-play'),playLabel=state.playing?'一時停止':'再生';
+  if(play.textContent!==playLabel)play.textContent=playLabel;
+  $<HTMLButtonElement>('#wave-step').disabled=state.playing;
   $('#wave-legend').textContent=state.mode==='envelope'?'包絡振幅 B：暗 0 → 明 2':'変位：青 −2 ／ 暗 0 ／ 金 +2（A・Bも同じ尺度）';
   $('#wave-observation').textContent=`P=(${fmt(p.x)}, ${fmt(p.y)}) · t≈${fmt(state.time)} · r_A≈${fmt(v.ra)} · r_B≈${fmt(v.rb)} · u_A≈${fmt(v.a)} · u_B≈${fmt(v.b)} · u≈${fmt(v.u)} · Δ≈${fmt(v.delta)} rad · B≈${fmt(v.envelope)}`;
   $('#wave-formulas').textContent=`適用値：λ=${fmt(s.wavelength)}, d=${fmt(s.distance)}, φ=${fmt(s.phase)}° (≈${fmt(phi)} rad), 速度=${fmt(s.speed)}倍。 k≈${fmt(k)}, ω≈${fmt(2*Math.PI/PERIOD)}。 u_A=cos(${fmt(k)}×${fmt(v.ra)}−π×${fmt(state.time)})≈${fmt(v.a)}、u_B=cos(${fmt(k)}×${fmt(v.rb)}−π×${fmt(state.time)}+${fmt(phi)})≈${fmt(v.b)}、u≈${fmt(v.a)}+${fmt(v.b)}≈${fmt(v.u)}。 Δ≈${fmt(k)}×(${fmt(v.rb)}−${fmt(v.ra)})+${fmt(phi)}≈${fmt(v.delta)}、B≈2|cos(${fmt(v.delta)}/2)|≈${fmt(v.envelope)}。`;
