@@ -1,0 +1,18 @@
+{
+  "nodeTrust": {
+    "initial": "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+    "followup": "NODE_USE_SYSTEM_CA=1. TLS検証を維持し固定依存の導入成功。"
+  },
+  "viteInitial": {
+    "initial": "Vite PostCSS config search: Unexpected token BOM in package.json",
+    "followup": "UTF-8 BOM除去後ビルド成功。"
+  },
+  "browsers": {
+    "initial": "Paper Colorの内部スタイル書込失敗。初期rAF相対時刻が負の場合のThree描画失敗。Pixi Filters単独対照ではNoiseFilterの提供元を誤った。",
+    "followup": "PaperのColorを明示。負時刻を0に補正。PixiJS本体からNoiseFilterを読み、両ブラウザーでBloom、RGBSplit、Noise、組み合わせのGPUバッファがすべて異なることを確認。"
+  },
+  "blender": {
+    "initial": "Freestyle新規LineSetでlinestyleがNone。読戻しでGeometry Nodes付きCurveの.dataをMeshと仮定した。",
+    "followup": "LineStyleを明示生成してFreestyleを描画。検証をevaluated.to_mesh()へ修正し3件成功。"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "math-art-rendering-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base ./",
+    "test": "node --test geometry.test.mjs",
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "p5": "1.11.11",
+    "paper": "0.12.18",
+    "roughjs": "4.6.6",
+    "three": "0.180.0",
+    "postprocessing": "6.38.0",
+    "pixi.js": "8.13.2",
+    "pixi-filters": "6.1.5"
+  },
+  "devDependencies": {
+    "vite": "7.1.9",
+    "playwright": "1.58.2"
+  }
+}

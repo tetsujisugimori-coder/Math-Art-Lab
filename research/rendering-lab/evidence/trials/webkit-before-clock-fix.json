@@ -1,0 +1,266 @@
+{
+  "browser": "webkit",
+  "version": "26.0",
+  "revision": "phase1-browser-after-paper-fix",
+  "rows": [
+    {
+      "renderer": "canvas",
+      "result": "DRAWN",
+      "firstMS": 1,
+      "frame": {
+        "n": 631,
+        "median": 3,
+        "p95": 3,
+        "max": 64
+      },
+      "submit": {
+        "n": 632,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 351.53,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "svg",
+      "result": "DRAWN",
+      "firstMS": 2,
+      "frame": {
+        "n": 389,
+        "median": 3,
+        "p95": 12,
+        "max": 42
+      },
+      "submit": {
+        "n": 390,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 216.71,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "p5",
+      "result": "DRAWN",
+      "firstMS": 243,
+      "frame": {
+        "n": 118,
+        "median": 11,
+        "p95": 18,
+        "max": 453
+      },
+      "submit": {
+        "n": 119,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 65.77,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "paper",
+      "result": "DRAWN",
+      "firstMS": 72,
+      "frame": {
+        "n": 131,
+        "median": 11,
+        "p95": 13,
+        "max": 335
+      },
+      "submit": {
+        "n": 132,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 72.66,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "rough",
+      "result": "DRAWN",
+      "firstMS": 20,
+      "frame": {
+        "n": 126,
+        "median": 12,
+        "p95": 15,
+        "max": 312
+      },
+      "submit": {
+        "n": 127,
+        "median": 0,
+        "p95": 1,
+        "max": 2
+      },
+      "fps": 70.04,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "three",
+      "result": "DRAWN",
+      "firstMS": 152,
+      "frame": {
+        "n": 94,
+        "median": 19,
+        "p95": 24,
+        "max": 32
+      },
+      "submit": {
+        "n": 95,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 52.72,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "bloom",
+      "result": "DRAWN",
+      "firstMS": 440,
+      "frame": {
+        "n": 94,
+        "median": 19,
+        "p95": 24,
+        "max": 34
+      },
+      "submit": {
+        "n": 95,
+        "median": 1,
+        "p95": 1,
+        "max": 2
+      },
+      "fps": 52.81,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "afterimage",
+      "result": "DRAWN",
+      "firstMS": 217,
+      "frame": {
+        "n": 102,
+        "median": 17,
+        "p95": 21,
+        "max": 37
+      },
+      "submit": {
+        "n": 103,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 57.11,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "post",
+      "result": "DRAWN",
+      "firstMS": 284,
+      "frame": {
+        "n": 100,
+        "median": 18,
+        "p95": 22,
+        "max": 31
+      },
+      "submit": {
+        "n": 101,
+        "median": 0,
+        "p95": 1,
+        "max": 2
+      },
+      "fps": 55.99,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "pixi",
+      "result": "DRAWN",
+      "firstMS": 423,
+      "frame": {
+        "n": 94,
+        "median": 19,
+        "p95": 23,
+        "max": 33
+      },
+      "submit": {
+        "n": 95,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 52.57,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "filters",
+      "result": "DRAWN",
+      "firstMS": 458,
+      "frame": {
+        "n": 88,
+        "median": 20,
+        "p95": 27,
+        "max": 31
+      },
+      "submit": {
+        "n": 89,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 49.22,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "shader",
+      "result": "DRAWN",
+      "firstMS": 63,
+      "frame": {
+        "n": 93,
+        "median": 19,
+        "p95": 22,
+        "max": 32
+      },
+      "submit": {
+        "n": 94,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 52.19,
+      "jsHeapBytes": null
+    }
+  ],
+  "checks": [
+    "L0–L4",
+    "responsive resize, PNG + JSON exports, checked import, reset",
+    "live WebGL context loss, Canvas fallback",
+    "Three disposal across renderer switch",
+    "initial WebGL creation blocked, Canvas fallback",
+    "375px touch / 812px landscape / reduced motion / keyboard"
+  ],
+  "errors": [],
+  "warnings": [],
+  "graphics": {
+    "version": "WebGL 2.0",
+    "renderer": "Apple GPU"
+  },
+  "soak": {
+    "renderer": "canvas",
+    "level": 4,
+    "elapsedMS": 60026,
+    "frame": {
+      "n": 1417,
+      "median": 41,
+      "p95": 50,
+      "max": 124
+    },
+    "submit": {
+      "n": 1418,
+      "median": 1,
+      "p95": 3,
+      "max": 13
+    }
+  }
+}

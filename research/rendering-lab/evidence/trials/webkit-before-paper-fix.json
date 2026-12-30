@@ -1,0 +1,257 @@
+{
+  "browser": "webkit",
+  "version": "26.0",
+  "revision": "phase1-trial",
+  "rows": [
+    {
+      "renderer": "canvas",
+      "result": "DRAWN",
+      "firstMS": 0,
+      "frame": {
+        "n": 493,
+        "median": 3,
+        "p95": 5,
+        "max": 70
+      },
+      "submit": {
+        "n": 494,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 275.11,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "svg",
+      "result": "DRAWN",
+      "firstMS": 11,
+      "frame": {
+        "n": 258,
+        "median": 4,
+        "p95": 14,
+        "max": 55
+      },
+      "submit": {
+        "n": 259,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 143.49,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "p5",
+      "result": "DRAWN",
+      "firstMS": 374,
+      "frame": {
+        "n": 147,
+        "median": 10,
+        "p95": 12,
+        "max": 351
+      },
+      "submit": {
+        "n": 148,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 81.94,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "paper",
+      "result": "STARTUP_FAIL_OR_FALLBACK",
+      "status": "描画できませんでした。別の方式を選べます。Attempted to assign to readonly property."
+    },
+    {
+      "renderer": "rough",
+      "result": "DRAWN",
+      "firstMS": 25,
+      "frame": {
+        "n": 116,
+        "median": 13,
+        "p95": 18,
+        "max": 320
+      },
+      "submit": {
+        "n": 117,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 64.27,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "three",
+      "result": "DRAWN",
+      "firstMS": 257,
+      "frame": {
+        "n": 85,
+        "median": 20,
+        "p95": 37,
+        "max": 48
+      },
+      "submit": {
+        "n": 86,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 47.7,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "bloom",
+      "result": "DRAWN",
+      "firstMS": 479,
+      "frame": {
+        "n": 106,
+        "median": 17,
+        "p95": 22,
+        "max": 37
+      },
+      "submit": {
+        "n": 107,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 58.73,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "afterimage",
+      "result": "DRAWN",
+      "firstMS": 238,
+      "frame": {
+        "n": 92,
+        "median": 19,
+        "p95": 24,
+        "max": 32
+      },
+      "submit": {
+        "n": 93,
+        "median": 0,
+        "p95": 1,
+        "max": 2
+      },
+      "fps": 51.11,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "post",
+      "result": "DRAWN",
+      "firstMS": 313,
+      "frame": {
+        "n": 88,
+        "median": 20,
+        "p95": 26,
+        "max": 35
+      },
+      "submit": {
+        "n": 89,
+        "median": 0,
+        "p95": 1,
+        "max": 3
+      },
+      "fps": 48.92,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "pixi",
+      "result": "DRAWN",
+      "firstMS": 625,
+      "frame": {
+        "n": 77,
+        "median": 18,
+        "p95": 36,
+        "max": 328
+      },
+      "submit": {
+        "n": 78,
+        "median": 0,
+        "p95": 1,
+        "max": 5
+      },
+      "fps": 42.87,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "filters",
+      "result": "DRAWN",
+      "firstMS": 538,
+      "frame": {
+        "n": 111,
+        "median": 16,
+        "p95": 21,
+        "max": 33
+      },
+      "submit": {
+        "n": 112,
+        "median": 0,
+        "p95": 1,
+        "max": 2
+      },
+      "fps": 62.18,
+      "jsHeapBytes": null
+    },
+    {
+      "renderer": "shader",
+      "result": "DRAWN",
+      "firstMS": 50,
+      "frame": {
+        "n": 106,
+        "median": 17,
+        "p95": 21,
+        "max": 33
+      },
+      "submit": {
+        "n": 107,
+        "median": 0,
+        "p95": 1,
+        "max": 1
+      },
+      "fps": 59.22,
+      "jsHeapBytes": null
+    }
+  ],
+  "checks": [
+    "L0–L4",
+    "responsive resize, PNG + JSON exports, checked import, reset",
+    "live WebGL context loss, Canvas fallback",
+    "Three disposal across renderer switch",
+    "initial WebGL creation blocked, Canvas fallback",
+    "375px touch / 812px landscape / reduced motion / keyboard"
+  ],
+  "errors": [
+    "WebGL: INVALID_OPERATION: loseContext: context already lost",
+    "WebGL: INVALID_OPERATION: loseContext: context already lost"
+  ],
+  "warnings": [
+    "THREE.WebGLRenderer: WEBGL_lose_context extension not supported."
+  ],
+  "graphics": {
+    "version": "WebGL 2.0",
+    "renderer": "Apple GPU"
+  },
+  "soak": {
+    "renderer": "canvas",
+    "level": 4,
+    "elapsedMS": 12010.999999999996,
+    "frame": {
+      "n": 298,
+      "median": 40,
+      "p95": 50,
+      "max": 69
+    },
+    "submit": {
+      "n": 299,
+      "median": 1,
+      "p95": 3,
+      "max": 8
+    }
+  }
+}
