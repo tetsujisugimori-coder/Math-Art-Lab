@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iPhone Safari 実機試験票 — 数式アート演出工房</title><link rel="stylesheet" href="studio.css"></head>
+<body><main class="shell">
+  <p><a href="index.html">数式アート演出工房へ</a></p>
+  <div class="intro"><div><p class="eyebrow">DEVICE TEST / STUDIO-S-01</p><h1>iPhone Safari 実機試験票</h1><p class="lede">端末で見た結果と、Safariが記録した操作・復帰イベントを保存します。</p></div></div>
+  <section class="room"><h2>試験画面</h2>
+    <p class="data-links"><a href="index.html?shape=circle&amp;preset=ink&amp;renderer=canvas&amp;qa=1">Canvas 2D</a><a href="index.html?shape=circle&amp;preset=glass&amp;renderer=svg&amp;qa=1">SVG</a><a href="index.html?shape=circle&amp;preset=glass&amp;renderer=webgl&amp;qa=1">WebGL</a><a href="index.html?shape=circle&amp;preset=glass&amp;renderer=webgl&amp;qa=1&amp;noWebGL=1">起動失敗の対照</a><a href="review.html">L0〜L4 比較</a></p>
+    <p>試験画面下の「操作原票JSON」を保存してください。起動失敗の対照ではWebGLの初期化失敗を作り、代替表示を確認します。</p>
+  </section>
+  <form id="ticket" class="room">
+    <div class="room-head"><h2>実機の記録</h2></div>
+    <div class="selection"><label>機種／iOSバージョン<input required type="text" name="device" maxlength="100"></label><label>開始時の電池残量<input type="text" name="batteryBefore" inputmode="numeric" maxlength="3"></label><label>終了時の電池残量<input type="text" name="batteryAfter" inputmode="numeric" maxlength="3"></label></div>
+    <div id="rows"></div>
+    <p><label>観察メモ（温度の体感、室温、幅、再読込みなど）<textarea name="notes" rows="4" maxlength="1000"></textarea></label></p>
+    <button type="submit">試験票JSONを保存</button><p id="ticket-status" role="status"></p>
+  </form>
+</main>
+<script type="module" src="iphone.mjs"></script></body>
+</html>

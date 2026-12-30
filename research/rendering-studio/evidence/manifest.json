@@ -1,0 +1,1357 @@
+{
+  "version": 1,
+  "scope": "public research candidate",
+  "generatedUtc": "2026-12-09T08:22:46.783912+00:00",
+  "entries": [
+    {
+      "path": ".gitattributes",
+      "bytes": 69,
+      "sha256": "ed2e58830c09d6f733d46c825bc071415e16f58fe187cb767833938a67451c05"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 219,
+      "sha256": "fe6ec5e2c1651943dc12588ca5010f040b4df49f184b495215052114ce44cdd8"
+    },
+    {
+      "path": "adapters.mjs",
+      "bytes": 9040,
+      "sha256": "6bf2f2bc247adcddd2d04e877cfdf58329b17914f736eedd4497c5a81aead2e6"
+    },
+    {
+      "path": "blender/studio.py",
+      "bytes": 13626,
+      "sha256": "c4262fe32e2c99e35b834962a1e0b2edc4b42f5ab88382d2b3d902b32bdd5ce4"
+    },
+    {
+      "path": "evidence/blender/bench-CPU.jsonl",
+      "bytes": 479,
+      "sha256": "c1fcf09b6d8f561791d431ff8b5ce50fcf6418cef54ff9d648a46610280205d5"
+    },
+    {
+      "path": "evidence/blender/bench-EEVEE.jsonl",
+      "bytes": 487,
+      "sha256": "ba34a313268d3112db64feee1c29cc932f813fb8dfa6475f2c80cb6efaea0bdc"
+    },
+    {
+      "path": "evidence/blender/bench-OPTIX.jsonl",
+      "bytes": 592,
+      "sha256": "dc7b935227ebdfcb44f4e906e6b705883db9cb724e1dae93cf12089ff310b980"
+    },
+    {
+      "path": "evidence/blender/blend-readback.jsonl",
+      "bytes": 164,
+      "sha256": "d125d8deb369ec93531c4273b181c462501c49514b28d5d7e54852f34a26ec2d"
+    },
+    {
+      "path": "evidence/blender/render-OPTIX.jsonl",
+      "bytes": 31899,
+      "sha256": "3bec51bb11620ee68b9034bf297bd9f8e6324a6dceef3034280b8938b2274d41"
+    },
+    {
+      "path": "evidence/blender/sweep-interrupted-cpu.jsonl",
+      "bytes": 3834,
+      "sha256": "e75f5ec97ac22daca107a941b3ff91ef5e892a3835ad9b574a677f37b88084dc"
+    },
+    {
+      "path": "evidence/blender/sweep-interrupted-optix.jsonl",
+      "bytes": 9886,
+      "sha256": "f3ef462901c2fef5ebb32df256c7a1d7c1c3e43cfdc87bc625ea382fd1332b56"
+    },
+    {
+      "path": "evidence/blender/sweep-study.png",
+      "bytes": 338089,
+      "sha256": "057cb1b137282d09e5fd757c270ad4bed798798c4993e6d05e824b5ae2e97334"
+    },
+    {
+      "path": "evidence/blind-ai-01.json",
+      "bytes": 1270,
+      "sha256": "a15c96f6f00fb13d82ea67efea8ce58c9ab97e459b7197083a2be2f2cba32879"
+    },
+    {
+      "path": "evidence/blind-key.json",
+      "bytes": 170,
+      "sha256": "71452235cc4551c34c09b7f044cef47f51a085d669271557fdb66a5a3eab74b8"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-afterimage.png",
+      "bytes": 49233,
+      "sha256": "8b1c4a202560f5070ee2450a61090a5dd970e8f21020ba2c9eeb96397cfc528e"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-bloom.png",
+      "bytes": 200467,
+      "sha256": "ab359d4cb55ac359f488e739e494e3aa4655df67202e93248c05e26ce717444d"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-canvas.png",
+      "bytes": 53305,
+      "sha256": "6a216e9a246f2bc93ffed6499a13a81a0d93f48449c6e8a20dfa0c992f45255b"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-filters.png",
+      "bytes": 61664,
+      "sha256": "004cd420162b37d37c33da14d190aaf50809e53c38b226e35a37d7cfded281e7"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-p5.png",
+      "bytes": 50678,
+      "sha256": "78134e8412723eba8048ce755dc423a1506e7b019b22f672b5c554a37d23923d"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-paper.png",
+      "bytes": 53305,
+      "sha256": "6a216e9a246f2bc93ffed6499a13a81a0d93f48449c6e8a20dfa0c992f45255b"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-pixi.png",
+      "bytes": 48786,
+      "sha256": "17c00436b826a8d89642b5f021cc9fe3e015ba5b8856b6766871c1674cc18342"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-post.png",
+      "bytes": 63014,
+      "sha256": "cc15a722118591bcf9532eba598f994cfae4f31a4a91aefcfa45dd3635c5c910"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-rough.png",
+      "bytes": 52736,
+      "sha256": "cdfa5f50f9feb2855dd5813ff44cf88eea1347910c93e860a9e4c2c4f8fa19e9"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-shader.png",
+      "bytes": 56488,
+      "sha256": "032081dfde9a32bb43a774f10ab3fdedb8da97dac14b48f761894ab2afad7b3c"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-svg.png",
+      "bytes": 53305,
+      "sha256": "6a216e9a246f2bc93ffed6499a13a81a0d93f48449c6e8a20dfa0c992f45255b"
+    },
+    {
+      "path": "evidence/browser-bench/hardware-three.png",
+      "bytes": 51779,
+      "sha256": "a11d8c45256ea73eb6547b1b4ec148f075d0e80731907e073696d449264618ae"
+    },
+    {
+      "path": "evidence/browser-bench/hardware.jsonl",
+      "bytes": 367425,
+      "sha256": "ea9a3fa5a361f90ef6bc9299eb332b4aed4ff0927e5f147c548222a9f6c1abba"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-afterimage.png",
+      "bytes": 49096,
+      "sha256": "45a8a8ccbb46a929103e447c7277b880cbb5e2fc5dff9407ff82c1811195e358"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-bloom.png",
+      "bytes": 200588,
+      "sha256": "18148e5b42165cdee8533ffc55602bafdf8f117214e253bf8bc84b8a60a199e0"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-canvas.png",
+      "bytes": 53227,
+      "sha256": "3d12b9f4157fb8db8c50cfcdc32ce337d058babf0c6bd1df497f2503a2134032"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-filters.png",
+      "bytes": 61557,
+      "sha256": "9658dcc8fb31384c72bb286b0125fc21daf1909cbdd0bf3f401e68b87f9bfdda"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-p5.png",
+      "bytes": 50730,
+      "sha256": "3345ba7da9e2430194e7b2e8dcf8eb73a53c2bd10b5f47cc88e1de5804e2af88"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-paper.png",
+      "bytes": 53227,
+      "sha256": "3d12b9f4157fb8db8c50cfcdc32ce337d058babf0c6bd1df497f2503a2134032"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-pixi.png",
+      "bytes": 48909,
+      "sha256": "c6ca3999c6eb3176bd865010e7869ad65ff5023515072355ed9a8e9c583038a9"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-post.png",
+      "bytes": 62975,
+      "sha256": "676904fc899eaa268bf1097074b435eab3caeebfc12482c93c596e368fcc6836"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-rough.png",
+      "bytes": 52711,
+      "sha256": "9bb945d1892a23f3721babf76ae2975fc899fe0da4834bf40081b2257ab45125"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-shader.png",
+      "bytes": 56688,
+      "sha256": "48768dd349e859935c156e8e95dec0101741e7e26d3299d0bb9a70c0d6e270ac"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-svg.png",
+      "bytes": 53227,
+      "sha256": "3d12b9f4157fb8db8c50cfcdc32ce337d058babf0c6bd1df497f2503a2134032"
+    },
+    {
+      "path": "evidence/browser-bench/preferred-three.png",
+      "bytes": 51872,
+      "sha256": "bdf1a273a1cfb2c48ccdee5d3b010d8e4f6ebbcaabc59803cc6847f1ddbe1d66"
+    },
+    {
+      "path": "evidence/browser-bench/preferred.jsonl",
+      "bytes": 348896,
+      "sha256": "cfbadde905b7c2092487a1cc4574e8ca20b8a3d2dd3ca0260c91db80f008859f"
+    },
+    {
+      "path": "evidence/browser-bench/software-afterimage.png",
+      "bytes": 47320,
+      "sha256": "ea6af5465313beb2ee3c0c0091b659f1d2f92ba49dcc2856ed105fc301259fab"
+    },
+    {
+      "path": "evidence/browser-bench/software-bloom.png",
+      "bytes": 200821,
+      "sha256": "ae526931fd3c26773595c5b5050165d19366dfd8b7ba318afc6c1c63f5d61ee1"
+    },
+    {
+      "path": "evidence/browser-bench/software-canvas.png",
+      "bytes": 50394,
+      "sha256": "e8a44ca4f1e730ca3071a83bb6dee99fcc3345a6bb48764d10aa062baf0b99af"
+    },
+    {
+      "path": "evidence/browser-bench/software-filters.png",
+      "bytes": 60279,
+      "sha256": "4c98157b0eca7214da2d75c9af62c45a0c0731869e8223a564368972c9c6c344"
+    },
+    {
+      "path": "evidence/browser-bench/software-p5.png",
+      "bytes": 43217,
+      "sha256": "96563fa55b6c0e1643e6694e2562308ed6c49dd66c2de58c0516d0073b15b9bf"
+    },
+    {
+      "path": "evidence/browser-bench/software-paper.png",
+      "bytes": 50495,
+      "sha256": "373e61a6634436b17db8bcc99ef08e935c05f96a8a680e9ba91523e0be10f577"
+    },
+    {
+      "path": "evidence/browser-bench/software-pixi.png",
+      "bytes": 44578,
+      "sha256": "88b234d1cb70a455be2fc5835689a06cfd420a2b9c2579afe860c7d433e255a2"
+    },
+    {
+      "path": "evidence/browser-bench/software-post.png",
+      "bytes": 62474,
+      "sha256": "af02497795b5e2e5bfe9b159fde53bcd2f17ff0c5d90632da51c62fc1c1fa5bf"
+    },
+    {
+      "path": "evidence/browser-bench/software-rough.png",
+      "bytes": 44423,
+      "sha256": "939300a791a0877752ea3fba0eae867b5316501d19da20684cc8ffa5ae51365d"
+    },
+    {
+      "path": "evidence/browser-bench/software-shader.png",
+      "bytes": 55836,
+      "sha256": "ec2b472dffc0425eddeb9d2e674fd89a88b208f14b27bf474b40d8a7693595fe"
+    },
+    {
+      "path": "evidence/browser-bench/software-svg.png",
+      "bytes": 50441,
+      "sha256": "199a8feac765a2e7aa19ed7a705eeced070710dffac05105a048437bcd29ac6e"
+    },
+    {
+      "path": "evidence/browser-bench/software-three.png",
+      "bytes": 50400,
+      "sha256": "67f05992c1ebe1ae265c7c96b33e62621f93202a4405302821f12c94a437211a"
+    },
+    {
+      "path": "evidence/browser-bench/software.jsonl",
+      "bytes": 58400,
+      "sha256": "a6bc675673b400c7356b3304d2c0857201dcbc678705fc462f066174b895ce00"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-afterimage.png",
+      "bytes": 22937,
+      "sha256": "2e77edef0439eb2a9554e32582e7f345065cdc9e29d9ba54dfab82df95ee6688"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-bloom.png",
+      "bytes": 100519,
+      "sha256": "c1f45f1eb867e018d22d064bb15c21b1b69063d0f50709b6ad47ae2133c80961"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-canvas.png",
+      "bytes": 26139,
+      "sha256": "b48e0d552740097e453a3b6ed3cb021155633768c490d1883036bcea9cbfa31d"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-filters.png",
+      "bytes": 36615,
+      "sha256": "e3c2fe90011b715385122d1c4a47785f37685f7eb96f3e1d205a6339f72285d6"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-p5.png",
+      "bytes": 25022,
+      "sha256": "03afb7d431844afc2adfc8c0684beb808f6a999ddfb2cc3fcd7badcf3df140d7"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-paper.png",
+      "bytes": 26248,
+      "sha256": "07168be8aba70fd29b618625e2d82a1310d8a542962abdb6afed60da963af2ad"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-pixi.png",
+      "bytes": 23187,
+      "sha256": "caea1e9ec4db0d59faf052711f8cb7b3fa9628b549877af563bd9609673c6bbe"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-post.png",
+      "bytes": 36458,
+      "sha256": "d322b730467e4bfc0cb3d72c440d0673c9e3dde7aa369c988f34a56453be2884"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-rough.png",
+      "bytes": 26172,
+      "sha256": "042ea0364fb87892a8289776e65967c70184ccd38d07b11648af5fa57f6fcf10"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-shader.png",
+      "bytes": 30930,
+      "sha256": "c72221fd35000b6f5d2dc1d3e85141083743c869f54ca7bced667f95620c4f25"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-svg.png",
+      "bytes": 26139,
+      "sha256": "b48e0d552740097e453a3b6ed3cb021155633768c490d1883036bcea9cbfa31d"
+    },
+    {
+      "path": "evidence/browser-bench/webkit-three.png",
+      "bytes": 25640,
+      "sha256": "93c0ffc2a8941ab35b0cd942d1decabcda3f6254e703d4f85b682720d8a610c4"
+    },
+    {
+      "path": "evidence/browser-bench/webkit.jsonl",
+      "bytes": 38787,
+      "sha256": "fed491f6fea826504820935cf6133d834c0880126a335b45d109afed60b0ea4d"
+    },
+    {
+      "path": "evidence/browser-resources.json",
+      "bytes": 36291,
+      "sha256": "8fbd85d787d7c66a5f0c3b3d31ceb0666ae1efa5e401deb2f2e15d575fb15ac2"
+    },
+    {
+      "path": "evidence/chromium-01/report.json",
+      "bytes": 19401,
+      "sha256": "088cffa9e610cc3c519f6fc8716d4efb40392b169ce8916d6427f7e0230dfde6"
+    },
+    {
+      "path": "evidence/chromium-02/compare-bloom-gold.png",
+      "bytes": 408107,
+      "sha256": "a53e23bd71c770d50f11f42a9885918c30a7abdfe6b43e4acf568b332e1da05e"
+    },
+    {
+      "path": "evidence/chromium-02/compare-circle-cosmic.png",
+      "bytes": 342193,
+      "sha256": "fbb9b845ce60002146e66efd2f267a4167a281f46e34dff1d6e5a67029403b6c"
+    },
+    {
+      "path": "evidence/chromium-02/compare-circle-glass.png",
+      "bytes": 374394,
+      "sha256": "c794c16eca04be9f9a3c8e2b22076d4752db227f6fc4093560e41db3b30ea8d9"
+    },
+    {
+      "path": "evidence/chromium-02/compare-circle-gold.png",
+      "bytes": 328289,
+      "sha256": "ef7d25cd2013c8e6a55e488e5c7269bb41f7f1568d937a8878fdb4d46cb48ce0"
+    },
+    {
+      "path": "evidence/chromium-02/compare-circle-ink.png",
+      "bytes": 355376,
+      "sha256": "07381cd442255d573a5ffa0171a48a555a60acd58428f243e1f6c027b91b67cd"
+    },
+    {
+      "path": "evidence/chromium-02/compare-circle-silk.png",
+      "bytes": 509946,
+      "sha256": "22e78465667a1ac0fc5f814b2c3bfe727d70a67243f380ee64e58ab550880f56"
+    },
+    {
+      "path": "evidence/chromium-02/compare-lissajous-glass.png",
+      "bytes": 444462,
+      "sha256": "78b7ba87e70ead5c967a2d29fe077e7205f699ad7ef86267e32dbd933e85cd9b"
+    },
+    {
+      "path": "evidence/chromium-02/compare-lissajous-silk.png",
+      "bytes": 553415,
+      "sha256": "c66b67fd8a3e1673b217ed1d265d1de394a1aa87c0b1818edc0761bcf6694dde"
+    },
+    {
+      "path": "evidence/chromium-02/compare-loom-silk.png",
+      "bytes": 498289,
+      "sha256": "282ad77bae3dbe6a6005633b9f5c28b38a7a8941d8627fe246524340e8485af6"
+    },
+    {
+      "path": "evidence/chromium-02/compare-mirror-glass.png",
+      "bytes": 351833,
+      "sha256": "6c702481774fa1bc0594cd2097db626e1397e172ce5663e03d4ffb07c94f21a4"
+    },
+    {
+      "path": "evidence/chromium-02/compare-rose-gold.png",
+      "bytes": 330000,
+      "sha256": "ec6575bd9a90f2c55445f89d85a867ba7e6e88810dbb6b6108e8818cd8025735"
+    },
+    {
+      "path": "evidence/chromium-02/compare-sky-cosmic.png",
+      "bytes": 370031,
+      "sha256": "6b73d7f838958be1d8f3e16e97c8898e1aa140bd1b8875d43529c1687cf5684c"
+    },
+    {
+      "path": "evidence/chromium-02/effect-aberration.png",
+      "bytes": 415077,
+      "sha256": "393f773731436db470309c426462dc2175268955bb9ddf439ea321a1c22f4499"
+    },
+    {
+      "path": "evidence/chromium-02/effect-glow.png",
+      "bytes": 407938,
+      "sha256": "85c12e17e18c0da9b33143cd16019edc1b4263addbccdd77e0f3b13983b2f506"
+    },
+    {
+      "path": "evidence/chromium-02/effect-particles.png",
+      "bytes": 392055,
+      "sha256": "714507c17c1e77a77eb784bd8b1fa79b55c8b4dfec8b6a9d21d260a4b56db2e5"
+    },
+    {
+      "path": "evidence/chromium-02/effect-rays.png",
+      "bytes": 391251,
+      "sha256": "0192e07b2d59a1061b01f8dc03100a77baec27cb84658398d6298a1b56ecd39d"
+    },
+    {
+      "path": "evidence/chromium-02/effect-trail.png",
+      "bytes": 391452,
+      "sha256": "b49e2df9498323d58f33aa40d048a12abce084054aaa93fbedf8cac300ac3262"
+    },
+    {
+      "path": "evidence/chromium-02/effect-vignette.png",
+      "bytes": 402524,
+      "sha256": "0564c261944f3bf72c0e9522107853b9062bee10d0f23ccd7c3439311f1504c4"
+    },
+    {
+      "path": "evidence/chromium-02/fallback.png",
+      "bytes": 660029,
+      "sha256": "65adcbf1f9d9e115970e48d234c8527c61efc349c323ad05e6baf3dbdf3a99f5"
+    },
+    {
+      "path": "evidence/chromium-02/gallery.png",
+      "bytes": 1609626,
+      "sha256": "761b830078e3d694e69c5e665013bba8f9c5da252a36efe94e8594bf59a31edf"
+    },
+    {
+      "path": "evidence/chromium-02/glass-canvas.png",
+      "bytes": 322881,
+      "sha256": "7bd67629b08da39335492535ed06b14b53339b5736cc33437182034027b6f23c"
+    },
+    {
+      "path": "evidence/chromium-02/glass-svg.png",
+      "bytes": 106907,
+      "sha256": "20b3e58c44a421abc0486e02adbdf45deb3f82dc93c6bba0c9a082abc6419643"
+    },
+    {
+      "path": "evidence/chromium-02/glass-webgl.png",
+      "bytes": 321552,
+      "sha256": "4861b9ccf4107f93e8b1c4f0670378a13d853724769ea1b985adea3c06448d3b"
+    },
+    {
+      "path": "evidence/chromium-02/iphone-events-synthetic.json",
+      "bytes": 1808,
+      "sha256": "90ac3e6dd638f0b69aa420c41b738d0573b4c216a4552ccb941a1d31f2d6d389"
+    },
+    {
+      "path": "evidence/chromium-02/iphone-synthetic.json",
+      "bytes": 560,
+      "sha256": "c22638355e2e8d55ac595b5f8e194229b810b5bec7b1bac12f939683cb6d601a"
+    },
+    {
+      "path": "evidence/chromium-02/output-canvas.png",
+      "bytes": 665871,
+      "sha256": "16a6c67fe32ef182a87fe50bc9fc01565c34e2db57e0bb519e217fbd137dc6fe"
+    },
+    {
+      "path": "evidence/chromium-02/output-svg.png",
+      "bytes": 97962,
+      "sha256": "7f847473575c043f1a1e1521b2bd9ddefbe98ea6f427e332ddc5ca11a1f1b1d3"
+    },
+    {
+      "path": "evidence/chromium-02/output-webgl.png",
+      "bytes": 670853,
+      "sha256": "910a4c1bea0b2acc3cc1874e4d7bfd2cfc715d6c2c35c400619db2724b281677"
+    },
+    {
+      "path": "evidence/chromium-02/output.svg",
+      "bytes": 41495,
+      "sha256": "9848511265d2f2362e732067917a4e7d1dc04deaaebe0e4ae84c0c0102244867"
+    },
+    {
+      "path": "evidence/chromium-02/report.json",
+      "bytes": 20585,
+      "sha256": "b531ef3c978557e8f00b85ff13e3c423818087b54489688cdc083f826cbb91bd"
+    },
+    {
+      "path": "evidence/chromium-02/review-synthetic.json",
+      "bytes": 1335,
+      "sha256": "f18115dd0d61b428798a90a95b83c3016bc900dcaebbc95e6a77d0d696884f09"
+    },
+    {
+      "path": "evidence/chromium-02/studio-desktop.png",
+      "bytes": 405592,
+      "sha256": "6d7d153318e42f832fe7aea79b60f5110c4c628206b0881a0e5b6f6ecd5d0916"
+    },
+    {
+      "path": "evidence/chromium-02/studio-mobile.png",
+      "bytes": 845094,
+      "sha256": "3220f11209bdf463794dc322f5215e9d1d0c147472f77fe0ef6bf190f963f54d"
+    },
+    {
+      "path": "evidence/chromium-02/test-settings.json",
+      "bytes": 449,
+      "sha256": "3650cae6f90f948f40a6cec608d07552adbf87d246520f0eb717257519834b0b"
+    },
+    {
+      "path": "evidence/chromium-03/report.json",
+      "bytes": 12130,
+      "sha256": "fe11fca612d80e3e072b440e389a5e2d11888ae36a175a9c8869bceb7ee2f1bb"
+    },
+    {
+      "path": "evidence/chromium-04/fallback.png",
+      "bytes": 660029,
+      "sha256": "65adcbf1f9d9e115970e48d234c8527c61efc349c323ad05e6baf3dbdf3a99f5"
+    },
+    {
+      "path": "evidence/chromium-04/glass-canvas.png",
+      "bytes": 322881,
+      "sha256": "7bd67629b08da39335492535ed06b14b53339b5736cc33437182034027b6f23c"
+    },
+    {
+      "path": "evidence/chromium-04/glass-svg.png",
+      "bytes": 106907,
+      "sha256": "20b3e58c44a421abc0486e02adbdf45deb3f82dc93c6bba0c9a082abc6419643"
+    },
+    {
+      "path": "evidence/chromium-04/glass-webgl.png",
+      "bytes": 321552,
+      "sha256": "4861b9ccf4107f93e8b1c4f0670378a13d853724769ea1b985adea3c06448d3b"
+    },
+    {
+      "path": "evidence/chromium-04/iphone-events-synthetic.json",
+      "bytes": 1821,
+      "sha256": "98c2e5b515305e5e7dc6a2d6211870f7d5cf251d30434260fa04ddd1b2623fae"
+    },
+    {
+      "path": "evidence/chromium-04/iphone-synthetic.json",
+      "bytes": 560,
+      "sha256": "f2181cedec2e5c3043b459e41792729f012544a33f63160263bf0cc09bc43628"
+    },
+    {
+      "path": "evidence/chromium-04/output-canvas.png",
+      "bytes": 665871,
+      "sha256": "16a6c67fe32ef182a87fe50bc9fc01565c34e2db57e0bb519e217fbd137dc6fe"
+    },
+    {
+      "path": "evidence/chromium-04/output-svg.png",
+      "bytes": 97962,
+      "sha256": "7f847473575c043f1a1e1521b2bd9ddefbe98ea6f427e332ddc5ca11a1f1b1d3"
+    },
+    {
+      "path": "evidence/chromium-04/output-webgl.png",
+      "bytes": 670853,
+      "sha256": "910a4c1bea0b2acc3cc1874e4d7bfd2cfc715d6c2c35c400619db2724b281677"
+    },
+    {
+      "path": "evidence/chromium-04/output.svg",
+      "bytes": 41495,
+      "sha256": "9848511265d2f2362e732067917a4e7d1dc04deaaebe0e4ae84c0c0102244867"
+    },
+    {
+      "path": "evidence/chromium-04/report.json",
+      "bytes": 18479,
+      "sha256": "55bc51d133197a6964e65cbcc096d45240a62d98108fc702b743aa5763fa7054"
+    },
+    {
+      "path": "evidence/chromium-04/review-synthetic.json",
+      "bytes": 1335,
+      "sha256": "1bd705f01ec2bc2ce5e078cb1475fc68cac1a54bc587d583488a96977437d41b"
+    },
+    {
+      "path": "evidence/chromium-04/studio-desktop.png",
+      "bytes": 405592,
+      "sha256": "6d7d153318e42f832fe7aea79b60f5110c4c628206b0881a0e5b6f6ecd5d0916"
+    },
+    {
+      "path": "evidence/chromium-04/studio-mobile.png",
+      "bytes": 1045815,
+      "sha256": "bc33a37bae665c0418a16449ab58f377db7bb4c166afb5cef3a2295ab611ae5c"
+    },
+    {
+      "path": "evidence/chromium-04/test-settings.json",
+      "bytes": 449,
+      "sha256": "3650cae6f90f948f40a6cec608d07552adbf87d246520f0eb717257519834b0b"
+    },
+    {
+      "path": "evidence/chromium-05/report.json",
+      "bytes": 18727,
+      "sha256": "05dfa608015c65c7f31ca37b480c774664c7b8739a0c393723e9cfe27dca1352"
+    },
+    {
+      "path": "evidence/chromium-06/report.json",
+      "bytes": 19199,
+      "sha256": "88f913b7dee3c8e5a2f724eae326d7a2dc9e83ad70f396636b61eb547d69453b"
+    },
+    {
+      "path": "evidence/chromium-07/fallback.png",
+      "bytes": 660029,
+      "sha256": "65adcbf1f9d9e115970e48d234c8527c61efc349c323ad05e6baf3dbdf3a99f5"
+    },
+    {
+      "path": "evidence/chromium-07/glass-canvas.png",
+      "bytes": 322881,
+      "sha256": "7bd67629b08da39335492535ed06b14b53339b5736cc33437182034027b6f23c"
+    },
+    {
+      "path": "evidence/chromium-07/glass-svg.png",
+      "bytes": 335887,
+      "sha256": "59068d3681aa6f560e5b84dd96b99657796d7c3b0bc485485e35076ffec241e4"
+    },
+    {
+      "path": "evidence/chromium-07/glass-webgl.png",
+      "bytes": 321552,
+      "sha256": "4861b9ccf4107f93e8b1c4f0670378a13d853724769ea1b985adea3c06448d3b"
+    },
+    {
+      "path": "evidence/chromium-07/iphone-events-synthetic.json",
+      "bytes": 1838,
+      "sha256": "8509ef0ca3535bbc904ebebf7672d125a1267eee54118c934a44866399c68544"
+    },
+    {
+      "path": "evidence/chromium-07/iphone-synthetic.json",
+      "bytes": 560,
+      "sha256": "b4f653104333652fe502a50278c3f12ed0060212ada42dda0e97b19902402bf2"
+    },
+    {
+      "path": "evidence/chromium-07/output-canvas.png",
+      "bytes": 665871,
+      "sha256": "16a6c67fe32ef182a87fe50bc9fc01565c34e2db57e0bb519e217fbd137dc6fe"
+    },
+    {
+      "path": "evidence/chromium-07/output-svg.png",
+      "bytes": 545792,
+      "sha256": "90d17430cba9a9356f0ef2e6dfc860e24efcb30fe610f254498a0bc060e117a5"
+    },
+    {
+      "path": "evidence/chromium-07/output-webgl.png",
+      "bytes": 670853,
+      "sha256": "910a4c1bea0b2acc3cc1874e4d7bfd2cfc715d6c2c35c400619db2724b281677"
+    },
+    {
+      "path": "evidence/chromium-07/output.svg",
+      "bytes": 41922,
+      "sha256": "b1f8982edc9cde6c5ceed5db481f1ff3a8d1ecdda4fdb34312f173813dfb3aac"
+    },
+    {
+      "path": "evidence/chromium-07/report.json",
+      "bytes": 18735,
+      "sha256": "ad31180044f81f450f398279a8f44c788c64bba892b870fc53c9fd23838b7b33"
+    },
+    {
+      "path": "evidence/chromium-07/review-synthetic.json",
+      "bytes": 1335,
+      "sha256": "8cc623f996d593e0499334b4b243ab235264e44517897dc096f82e63def474f1"
+    },
+    {
+      "path": "evidence/chromium-07/studio-desktop.png",
+      "bytes": 405592,
+      "sha256": "6d7d153318e42f832fe7aea79b60f5110c4c628206b0881a0e5b6f6ecd5d0916"
+    },
+    {
+      "path": "evidence/chromium-07/studio-mobile.png",
+      "bytes": 808506,
+      "sha256": "cf879a2a5313c3287ddd6b8f551264aa6422aa33d36bc70221a5bd5af3c5ef90"
+    },
+    {
+      "path": "evidence/chromium-07/test-point-constraint.json",
+      "bytes": 244,
+      "sha256": "d9d35c3e14cf4fcfc26e099221267eee60b4cac7d4d29bfb8576adad86b0f8ed"
+    },
+    {
+      "path": "evidence/chromium-07/test-settings.json",
+      "bytes": 449,
+      "sha256": "3650cae6f90f948f40a6cec608d07552adbf87d246520f0eb717257519834b0b"
+    },
+    {
+      "path": "evidence/independent-d14d824.json",
+      "bytes": 1086,
+      "sha256": "7a13b8614557e23e2e441cfc447bd35d69ede1aad50d30a5e8ad0021cc1ecca4"
+    },
+    {
+      "path": "evidence/long/canvas.jsonl",
+      "bytes": 196,
+      "sha256": "3572f3fbdae901e66f21bfa274d21349e6c831c363f21a267b867277bd4fcf9e"
+    },
+    {
+      "path": "evidence/long/machine-gpu.jsonl",
+      "bytes": 519,
+      "sha256": "d871973adc5e19609b37fe2dbf6655645021fc2fc3164a877f5537cb9f18b0e8"
+    },
+    {
+      "path": "evidence/long/webgl.jsonl",
+      "bytes": 196,
+      "sha256": "3572f3fbdae901e66f21bfa274d21349e6c831c363f21a267b867277bd4fcf9e"
+    },
+    {
+      "path": "evidence/long-02/canvas.jsonl",
+      "bytes": 33932,
+      "sha256": "78f7096e4180f8cf32b7dc8e7ed18958de83c0452ba0f5d3fd6b5df8b30aae41"
+    },
+    {
+      "path": "evidence/long-02/machine-gpu.jsonl",
+      "bytes": 29057,
+      "sha256": "b0b2eb5f11b9a3b29f6e2e4beaa0d27b1eeaa86774c37d24470f2efe821c4bef"
+    },
+    {
+      "path": "evidence/long-02/webgl.jsonl",
+      "bytes": 34196,
+      "sha256": "28bd6d376611af33e21948d74df693d00ccf7a08d465a92a6134d611155842ed"
+    },
+    {
+      "path": "evidence/media-audit.json",
+      "bytes": 21374,
+      "sha256": "9ce378f2cd33f91adaaf5652aedf30bd624a9b81491bebe3e81c2a2569e037ec"
+    },
+    {
+      "path": "evidence/metrics-summary.json",
+      "bytes": 30317,
+      "sha256": "48f700426f4036679b4756a16e63dcc0642e2937b3c3129bb1ae19d9e326c4b5"
+    },
+    {
+      "path": "evidence/originals-index.json",
+      "bytes": 26017,
+      "sha256": "e8acb38f37d922b0a488e370aaf2a931ca36d3792d9e8f3443deca5e4c9eb01c"
+    },
+    {
+      "path": "evidence/phase-one.json",
+      "bytes": 16478,
+      "sha256": "75c84668239a374f609b295fb397e8b5e052abc139b3fef696f292aae8910d12"
+    },
+    {
+      "path": "evidence/trials/numeric-projection-01.json",
+      "bytes": 338,
+      "sha256": "b9bf019d5a424c5d73e52ce8b6f515c54ea56e369e9f52b85802e880e2f10604"
+    },
+    {
+      "path": "evidence/trials/original-production-regression.json",
+      "bytes": 872,
+      "sha256": "3cee8315e77ec4c33b446a19e4383e1847228b833d1447a6943c5f4cf06a3995"
+    },
+    {
+      "path": "evidence/trials/point-material-effect-01.json",
+      "bytes": 526,
+      "sha256": "9664ffafe51c313b36ed0e86d0b718c12d04aad2460ca8ba216437c1f9821c94"
+    },
+    {
+      "path": "evidence/webkit-01/report.json",
+      "bytes": 3139,
+      "sha256": "f03fd425ed9af765e4f6d64b5a382842cd48a42d1be8579bf27e90db8183f2b6"
+    },
+    {
+      "path": "evidence/webkit-02/fallback.png",
+      "bytes": 324885,
+      "sha256": "4c3c7089b92ecec944df5aff214bbba75b7714abcf8b54d76e63c7912d6c44c4"
+    },
+    {
+      "path": "evidence/webkit-02/glass-canvas.png",
+      "bytes": 275658,
+      "sha256": "e43f68e1e9c431945ed22aac9e5598bfb91a43294b5ec6ff9b04e64eb1ff1096"
+    },
+    {
+      "path": "evidence/webkit-02/glass-svg.png",
+      "bytes": 131987,
+      "sha256": "88916dbe040e85737b5ec139e6a08e7b2301323f932ad12d6022179df347f620"
+    },
+    {
+      "path": "evidence/webkit-02/glass-webgl.png",
+      "bytes": 274969,
+      "sha256": "2e19a6cb1ee1fa7963dc6f57b1bab6fc5fef488c3093c51f2c1cb4273ebd7a7b"
+    },
+    {
+      "path": "evidence/webkit-02/iphone-events-synthetic.json",
+      "bytes": 1759,
+      "sha256": "491cbb4bbe9eafa2920580cf574fc09654c71641589891e395a4be299bbb8230"
+    },
+    {
+      "path": "evidence/webkit-02/iphone-synthetic.json",
+      "bytes": 558,
+      "sha256": "9e68a6e08d743992dc9a7083767b94775215f51416942514f54ae82c06629f1d"
+    },
+    {
+      "path": "evidence/webkit-02/output-canvas.png",
+      "bytes": 346994,
+      "sha256": "03684111a0e24239c7828b720551276f7adff08c161fa27536fbda6b95dc32c8"
+    },
+    {
+      "path": "evidence/webkit-02/output-svg.png",
+      "bytes": 73576,
+      "sha256": "415295862a920cef1509350a3ed6982696fa4c260a5f2e20879005a80f06889d"
+    },
+    {
+      "path": "evidence/webkit-02/output-webgl.png",
+      "bytes": 351976,
+      "sha256": "8df772fcc59f4016e7231c5ea374b6ec6f83ac29a469592566ad5ea8f5d6bdec"
+    },
+    {
+      "path": "evidence/webkit-02/output.svg",
+      "bytes": 41495,
+      "sha256": "9848511265d2f2362e732067917a4e7d1dc04deaaebe0e4ae84c0c0102244867"
+    },
+    {
+      "path": "evidence/webkit-02/report.json",
+      "bytes": 4203,
+      "sha256": "3d399ed136abde104b753565f4d199768718f509b7157a9989128c83e9b65cfe"
+    },
+    {
+      "path": "evidence/webkit-02/review-synthetic.json",
+      "bytes": 1335,
+      "sha256": "ce8db6ce100d36f050d89ae1293be098dc5f66154caa1f432fa8e6750c3ab53e"
+    },
+    {
+      "path": "evidence/webkit-02/studio-desktop.png",
+      "bytes": 357591,
+      "sha256": "8ee54e2eddffd499db4315134237167c9a8036fb5fc4cae469356ec57a50242d"
+    },
+    {
+      "path": "evidence/webkit-02/studio-mobile.png",
+      "bytes": 809452,
+      "sha256": "8865e289e48df02240d445f448992700b7504543ada342f68bae5ee585012b88"
+    },
+    {
+      "path": "evidence/webkit-02/test-settings.json",
+      "bytes": 449,
+      "sha256": "3650cae6f90f948f40a6cec608d07552adbf87d246520f0eb717257519834b0b"
+    },
+    {
+      "path": "evidence/webkit-03/report.json",
+      "bytes": 4344,
+      "sha256": "ecb0903224e786d8e466475d9f3119acb8a86a7d3e0f2bde82eef346da2f62d2"
+    },
+    {
+      "path": "evidence/webkit-04/fallback.png",
+      "bytes": 324885,
+      "sha256": "4c3c7089b92ecec944df5aff214bbba75b7714abcf8b54d76e63c7912d6c44c4"
+    },
+    {
+      "path": "evidence/webkit-04/glass-canvas.png",
+      "bytes": 275658,
+      "sha256": "e43f68e1e9c431945ed22aac9e5598bfb91a43294b5ec6ff9b04e64eb1ff1096"
+    },
+    {
+      "path": "evidence/webkit-04/glass-svg.png",
+      "bytes": 131987,
+      "sha256": "88916dbe040e85737b5ec139e6a08e7b2301323f932ad12d6022179df347f620"
+    },
+    {
+      "path": "evidence/webkit-04/glass-webgl.png",
+      "bytes": 274969,
+      "sha256": "2e19a6cb1ee1fa7963dc6f57b1bab6fc5fef488c3093c51f2c1cb4273ebd7a7b"
+    },
+    {
+      "path": "evidence/webkit-04/iphone-events-synthetic.json",
+      "bytes": 1732,
+      "sha256": "aa0b16ed8623cf5f8a0e27c9d0a72fdd0d1ec78f4967117da363f3cd6535f192"
+    },
+    {
+      "path": "evidence/webkit-04/iphone-synthetic.json",
+      "bytes": 558,
+      "sha256": "1d520ec0d54d20fb0e025be411f97f9ad9410ca6ee83fe34c0ba2645a90164d5"
+    },
+    {
+      "path": "evidence/webkit-04/output-canvas.png",
+      "bytes": 346994,
+      "sha256": "03684111a0e24239c7828b720551276f7adff08c161fa27536fbda6b95dc32c8"
+    },
+    {
+      "path": "evidence/webkit-04/output-svg.png",
+      "bytes": 73576,
+      "sha256": "415295862a920cef1509350a3ed6982696fa4c260a5f2e20879005a80f06889d"
+    },
+    {
+      "path": "evidence/webkit-04/output-webgl.png",
+      "bytes": 351976,
+      "sha256": "8df772fcc59f4016e7231c5ea374b6ec6f83ac29a469592566ad5ea8f5d6bdec"
+    },
+    {
+      "path": "evidence/webkit-04/output.svg",
+      "bytes": 41495,
+      "sha256": "9848511265d2f2362e732067917a4e7d1dc04deaaebe0e4ae84c0c0102244867"
+    },
+    {
+      "path": "evidence/webkit-04/report.json",
+      "bytes": 4446,
+      "sha256": "afaf015334f5ba8099b5b9de8238baf9306b6a23b89161e30f532bd5c6352cb5"
+    },
+    {
+      "path": "evidence/webkit-04/review-synthetic.json",
+      "bytes": 1335,
+      "sha256": "6e0f19a93a8a2453f449400b8e9db6f5b816861adbc0257c330b26bd6b82b28b"
+    },
+    {
+      "path": "evidence/webkit-04/studio-desktop.png",
+      "bytes": 357591,
+      "sha256": "8ee54e2eddffd499db4315134237167c9a8036fb5fc4cae469356ec57a50242d"
+    },
+    {
+      "path": "evidence/webkit-04/studio-mobile.png",
+      "bytes": 335400,
+      "sha256": "95720b504b44a27f7950f15dd94a53325d2008231d0cf49fb99eabfe759dedd4"
+    },
+    {
+      "path": "evidence/webkit-04/test-settings.json",
+      "bytes": 449,
+      "sha256": "3650cae6f90f948f40a6cec608d07552adbf87d246520f0eb717257519834b0b"
+    },
+    {
+      "path": "evidence/webkit-05/report.json",
+      "bytes": 4693,
+      "sha256": "9dbc33b9946103bba7a5cd218859e8b79f15721bcec1d6757e394fa1e9987d44"
+    },
+    {
+      "path": "evidence/webkit-06/report.json",
+      "bytes": 5245,
+      "sha256": "f37627f52dfe2cc463642095641911320b4ca3d684ca2219e698d9e135805794"
+    },
+    {
+      "path": "evidence/webkit-07/fallback.png",
+      "bytes": 324885,
+      "sha256": "4c3c7089b92ecec944df5aff214bbba75b7714abcf8b54d76e63c7912d6c44c4"
+    },
+    {
+      "path": "evidence/webkit-07/glass-canvas.png",
+      "bytes": 275658,
+      "sha256": "e43f68e1e9c431945ed22aac9e5598bfb91a43294b5ec6ff9b04e64eb1ff1096"
+    },
+    {
+      "path": "evidence/webkit-07/glass-svg.png",
+      "bytes": 278619,
+      "sha256": "97bda3c7813e9b238e5813054a0b7cc387e37e177e48224f7f5f7f0019589fa2"
+    },
+    {
+      "path": "evidence/webkit-07/glass-webgl.png",
+      "bytes": 274969,
+      "sha256": "2e19a6cb1ee1fa7963dc6f57b1bab6fc5fef488c3093c51f2c1cb4273ebd7a7b"
+    },
+    {
+      "path": "evidence/webkit-07/iphone-events-synthetic.json",
+      "bytes": 1732,
+      "sha256": "109f7cd0f537379be2e69b2b2313499f7105f44f564e571223fd005616a3a691"
+    },
+    {
+      "path": "evidence/webkit-07/iphone-synthetic.json",
+      "bytes": 558,
+      "sha256": "cb06a0832e1cf59986b763fda7e22c9edef365b04381ea48fa3ce1182a0a76be"
+    },
+    {
+      "path": "evidence/webkit-07/output-canvas.png",
+      "bytes": 346994,
+      "sha256": "03684111a0e24239c7828b720551276f7adff08c161fa27536fbda6b95dc32c8"
+    },
+    {
+      "path": "evidence/webkit-07/output-svg.png",
+      "bytes": 148066,
+      "sha256": "5e6e1ce144a8e68d072647ff25901b96eb2519fc96f21aa8445b881961fcf7a9"
+    },
+    {
+      "path": "evidence/webkit-07/output-webgl.png",
+      "bytes": 351976,
+      "sha256": "8df772fcc59f4016e7231c5ea374b6ec6f83ac29a469592566ad5ea8f5d6bdec"
+    },
+    {
+      "path": "evidence/webkit-07/output.svg",
+      "bytes": 41922,
+      "sha256": "b1f8982edc9cde6c5ceed5db481f1ff3a8d1ecdda4fdb34312f173813dfb3aac"
+    },
+    {
+      "path": "evidence/webkit-07/report.json",
+      "bytes": 4857,
+      "sha256": "137c7b1adee72c82637f5948d37d4e06fd56a7514de281264f4ccfa780123827"
+    },
+    {
+      "path": "evidence/webkit-07/review-synthetic.json",
+      "bytes": 1335,
+      "sha256": "9b766268935047851218795abf5817cefce2485d05f5cece727e64ba7c4e65b4"
+    },
+    {
+      "path": "evidence/webkit-07/studio-desktop.png",
+      "bytes": 357591,
+      "sha256": "8ee54e2eddffd499db4315134237167c9a8036fb5fc4cae469356ec57a50242d"
+    },
+    {
+      "path": "evidence/webkit-07/studio-mobile.png",
+      "bytes": 811006,
+      "sha256": "8ee19e783fc03361502e729c3ccfe8f382a1f748f56f86f50d641b99ae183a94"
+    },
+    {
+      "path": "evidence/webkit-07/test-point-constraint.json",
+      "bytes": 244,
+      "sha256": "d9d35c3e14cf4fcfc26e099221267eee60b4cac7d4d29bfb8576adad86b0f8ed"
+    },
+    {
+      "path": "evidence/webkit-07/test-settings.json",
+      "bytes": 449,
+      "sha256": "3650cae6f90f948f40a6cec608d07552adbf87d246520f0eb717257519834b0b"
+    },
+    {
+      "path": "film.mjs",
+      "bytes": 261,
+      "sha256": "8d1c66346901ef7f7d6e3fbd40767a57c0129eaabbf6a60d578b3be0b8c134a8"
+    },
+    {
+      "path": "geometry.mjs",
+      "bytes": 1593,
+      "sha256": "7bd386d040afd8becb6e3b1ad026cf3855015fb73631a347a247845f8a149ffb"
+    },
+    {
+      "path": "index.html",
+      "bytes": 6121,
+      "sha256": "8924c5fe73f6b0033bbbd76a4fb4933b47d3b5b9fb5d1a6014a0486a096116bf"
+    },
+    {
+      "path": "iphone-log.mjs",
+      "bytes": 3622,
+      "sha256": "1627c3b5d863a33b38f733bfd9dfc26479c864e2093451671e4e9f877d7f1179"
+    },
+    {
+      "path": "iphone.html",
+      "bytes": 2087,
+      "sha256": "441770a2cfdc7704b3c8e998f5e5664daae7b9f68c22fa5a1fdf63d391c0a9a2"
+    },
+    {
+      "path": "iphone.mjs",
+      "bytes": 2717,
+      "sha256": "2c5331a10dc80dbfd271812a304d0062f85d100e114f621e062a44503672d074"
+    },
+    {
+      "path": "legacy/circle-inversion.mjs",
+      "bytes": 904,
+      "sha256": "564a1789de4cc61ca3a4e07a9676f3b8ca82ae575bab8e6f0ff10dc0cfa9baca"
+    },
+    {
+      "path": "legacy/geometry.mjs",
+      "bytes": 3873,
+      "sha256": "71cc49fb3c1dc2b31cd13109ea5d40c4a0297cdcd43192a634dddb13e298a81d"
+    },
+    {
+      "path": "legacy/render2d.mjs",
+      "bytes": 8700,
+      "sha256": "96de31bafe1549b8e50eb90f851bef5c226e4ca3214497105699ca7102920713"
+    },
+    {
+      "path": "media/aureole-growth.mp4",
+      "bytes": 410920,
+      "sha256": "3d7284f5a54ba1aa3ec9c13e6c880b8319007271f20b55a50b1c21c9f336e420"
+    },
+    {
+      "path": "media/aureole-growth.png",
+      "bytes": 342561,
+      "sha256": "08a09d0e89c82093ef4d35889622013c33b15d9c042da972a31a7079614f8bd5"
+    },
+    {
+      "path": "media/aureole-growth.webm",
+      "bytes": 510665,
+      "sha256": "9a905c2afac15405bd70f402f9bb4b7b2911c780478f32e067515975f8501e91"
+    },
+    {
+      "path": "media/aureole-reflection.mp4",
+      "bytes": 618659,
+      "sha256": "7e936575b08673e800fbdc8c88fc26a0ae55e78959b0692de662c85c6c46f09f"
+    },
+    {
+      "path": "media/aureole-reflection.png",
+      "bytes": 354930,
+      "sha256": "bbaacd07d216c0fae6b6bded0199e49d56f30abd95cbb6983c35975932903d48"
+    },
+    {
+      "path": "media/aureole-reflection.webm",
+      "bytes": 812881,
+      "sha256": "0a69adda766d5a0cb532cdf66126a30c694701114965b8b8934f838440de8a88"
+    },
+    {
+      "path": "media/aureole.blend",
+      "bytes": 797926,
+      "sha256": "ceda051ef71e0512c7ff62cf476be075a76504dcfc32b80c03576e009629bfd4"
+    },
+    {
+      "path": "media/blind/A.png",
+      "bytes": 281470,
+      "sha256": "9131d52f43fffd69b443c25b041423ecc382f37e1015c3d5b354ed29cdec3ba7"
+    },
+    {
+      "path": "media/blind/B.png",
+      "bytes": 52573,
+      "sha256": "902a47ac3ce8669018d85450fe67b35b7b11fa8a64d06376c93e28e12f013835"
+    },
+    {
+      "path": "media/blind/C.png",
+      "bytes": 18971,
+      "sha256": "554db1cef8a8648f1d38bd6b796934b6836c146e98f036306808711b2a36269f"
+    },
+    {
+      "path": "media/blind/D.png",
+      "bytes": 347019,
+      "sha256": "ae8ca754df7079edaa6bb013c369ffc281a2357a794fdfb20834e35c8559522a"
+    },
+    {
+      "path": "media/blind/E.png",
+      "bytes": 19903,
+      "sha256": "aae52e1f62f2e49744bd2ed8062211d7c7a978c981b440d23fb4891e8f69145a"
+    },
+    {
+      "path": "media/bloom-gold.png",
+      "bytes": 629421,
+      "sha256": "e155fde8dbc686c930277de7c5496849c086d88b1d17a98eafd1deed4bc54094"
+    },
+    {
+      "path": "media/circle-cosmic.png",
+      "bytes": 616298,
+      "sha256": "aa0a317cc8a4a2ebe9264a89558699e4585ac984ad87276b321d06093247eab6"
+    },
+    {
+      "path": "media/circle-glass.png",
+      "bytes": 660029,
+      "sha256": "65adcbf1f9d9e115970e48d234c8527c61efc349c323ad05e6baf3dbdf3a99f5"
+    },
+    {
+      "path": "media/circle-gold.png",
+      "bytes": 572524,
+      "sha256": "b519ef097ac024a694e747d7fd19a894eae832f69f0f0145d91c3021085f6631"
+    },
+    {
+      "path": "media/circle-ink.png",
+      "bytes": 633715,
+      "sha256": "ffda1e39bee364b8c742b2048d49c64661d48c45aa47c7f9a51bc8e0e77e63f8"
+    },
+    {
+      "path": "media/circle-silk.png",
+      "bytes": 717728,
+      "sha256": "f5ea839824f03f4b390a5be2a340cf8e66bfb23a5942c09c065c5aa9ca661c75"
+    },
+    {
+      "path": "media/lissajous-glass.png",
+      "bytes": 714981,
+      "sha256": "e417df0156975ebf4f5d338ed4616bc024ff3306c4634535046fe3e563dbfa40"
+    },
+    {
+      "path": "media/lissajous-silk.png",
+      "bytes": 725252,
+      "sha256": "ede13a36593d6a1cd80f42c4114f3123f5d00ef25aeb1f6d0e48a08d567c9369"
+    },
+    {
+      "path": "media/loom-silk.png",
+      "bytes": 698314,
+      "sha256": "09d19ca158afe4dc030ea3712e7c24adb288621ab597d2beca87af9779cebd2e"
+    },
+    {
+      "path": "media/mirror-glass.png",
+      "bytes": 638523,
+      "sha256": "3cc38866eca14799ca40968d3aee7e96ad3d39753f6cc7a4f61f0d87a186b71b"
+    },
+    {
+      "path": "media/resources.json",
+      "bytes": 36291,
+      "sha256": "8fbd85d787d7c66a5f0c3b3d31ceb0666ae1efa5e401deb2f2e15d575fb15ac2"
+    },
+    {
+      "path": "media/rose-gold.png",
+      "bytes": 576320,
+      "sha256": "d3ffcda72e46e7218271276b34b1d49a25bcefa5dd9d6367630bb87a82d920fc"
+    },
+    {
+      "path": "media/sky-cosmic.png",
+      "bytes": 631562,
+      "sha256": "acacb4bebcdbb0e616a00c693cfc2108de8d5476df0f2a59b9c8c532c7223ce1"
+    },
+    {
+      "path": "media/stills/0001.png",
+      "bytes": 309797,
+      "sha256": "fa5c33426981a7755d8d6c5a77d3c27f3a888545059868a553deba624f7d4d6d"
+    },
+    {
+      "path": "media/stills/0034.png",
+      "bytes": 335326,
+      "sha256": "327820f5ed3fc775491793552bef44ae7faf2673fc2f03330c2e4891d4e9b9fa"
+    },
+    {
+      "path": "media/stills/0072.png",
+      "bytes": 342561,
+      "sha256": "08a09d0e89c82093ef4d35889622013c33b15d9c042da972a31a7079614f8bd5"
+    },
+    {
+      "path": "media/stills/0081.png",
+      "bytes": 340827,
+      "sha256": "29da7d27d5a4559b44661fdf09bd404660851c2daa068341c690c0cd3423fd01"
+    },
+    {
+      "path": "media/stills/0120.png",
+      "bytes": 352994,
+      "sha256": "3d1e64e3bf10c81ac5c387121fa809aa3eece93e7864466600576fc7f62a1e93"
+    },
+    {
+      "path": "media/stills/0160.png",
+      "bytes": 355282,
+      "sha256": "ffb1410d11b0a61a6d0784c6a476b3a9ed82d274b07e7f226f8d3b98ee0812e1"
+    },
+    {
+      "path": "paint.mjs",
+      "bytes": 9737,
+      "sha256": "6b7f092d686add7646414cd11ccd72070a69682155a8c0a84492a823288973e5"
+    },
+    {
+      "path": "presets.mjs",
+      "bytes": 4042,
+      "sha256": "06590ba64bcc59d5f3d61b89c7a38230947c8a3196fd97540c0f0b812d03146b"
+    },
+    {
+      "path": "README.md",
+      "bytes": 11788,
+      "sha256": "c0f4980e18c754a00b948e70c99112427509d3982bfbbc756f89b95cfa54c492"
+    },
+    {
+      "path": "review.html",
+      "bytes": 1320,
+      "sha256": "4ecad59a1782ac54bc088e8ce2e16de6707e504f659594989af26a8a04322c87"
+    },
+    {
+      "path": "review.mjs",
+      "bytes": 3843,
+      "sha256": "f6a16d6e0a2e3a8dbeca2e1f52ef768a27ca523a382b762a5610b837b40d7890"
+    },
+    {
+      "path": "settings/catalog.json",
+      "bytes": 4202,
+      "sha256": "4d0a94682d522db7e99c5216ee180ba8286e0e8e7c65353577448805ed4ca4ba"
+    },
+    {
+      "path": "settings/cosmic.json",
+      "bytes": 249,
+      "sha256": "83b8d071032372938525201626d9329560f08dc48ea503f7769fd14f4b4eebb0"
+    },
+    {
+      "path": "settings/glass.json",
+      "bytes": 206,
+      "sha256": "71ee2e4cb5cb53c2743125c74b06a246af703a4230bc7cd2e86b9521db971d99"
+    },
+    {
+      "path": "settings/gold.json",
+      "bytes": 205,
+      "sha256": "7b0e8b7976cf4047cc89943be305e642cc282bc19607e28348b7a8b2a36a7fef"
+    },
+    {
+      "path": "settings/ink.json",
+      "bytes": 207,
+      "sha256": "5dc9c2b61e097ecf6a9ebee3619194330cf73113f1c2c124d54b93d4007e0a66"
+    },
+    {
+      "path": "settings/silk.json",
+      "bytes": 205,
+      "sha256": "82d85bf120a388da98c6a175ce5689a5078bd32b14038a3d3f19295f6c913440"
+    },
+    {
+      "path": "STATUS.md",
+      "bytes": 13156,
+      "sha256": "01cf847c8f454daec8d22b5ba4bf1483b55b98e0ab294a0562ec2af365cfc817"
+    },
+    {
+      "path": "studio.css",
+      "bytes": 7386,
+      "sha256": "7087fbbc1bf97b2e9fde2fd572cbcc3c3101f610a737cfebd8f96717b869a9ec"
+    },
+    {
+      "path": "studio.mjs",
+      "bytes": 12300,
+      "sha256": "75652923c11c88fe00e9a2222362c2ff11348a8a772638b61081389076a540d7"
+    },
+    {
+      "path": "tools/benchmark.mjs",
+      "bytes": 5185,
+      "sha256": "d285f5172edc380be04994253889a69c286b68fd1d3ae0603761663ddbc78513"
+    },
+    {
+      "path": "tools/browser.mjs",
+      "bytes": 1786,
+      "sha256": "0d32d687a98b67fcf87cb1bcd4467e1ecefc05c7feefb248c56c08e1b8f6e323"
+    },
+    {
+      "path": "tools/capture.mjs",
+      "bytes": 16118,
+      "sha256": "4e1863242b1c524843cfdc6e14ea5061edf000ab1bb29fa6d4f1e60a9a983622"
+    },
+    {
+      "path": "tools/legacy.mjs",
+      "bytes": 780,
+      "sha256": "e529c24b9de7b9ea49c64aa7ded73ade0d198961833a9f6b0b308aa336d59d30"
+    },
+    {
+      "path": "tools/long-run.mjs",
+      "bytes": 5544,
+      "sha256": "201399ef2c124c5b8157243a92d3200047fd3989e05e7dcce766149c396cd4a5"
+    },
+    {
+      "path": "tools/media-audit.mjs",
+      "bytes": 3473,
+      "sha256": "3f37dea73de37f6332db61c3517869ce5c1265e019a173ea8feedc888919b761"
+    },
+    {
+      "path": "tools/phase-one.py",
+      "bytes": 1963,
+      "sha256": "aa5ee51bc2cd448aaf40862f39673ea9e8798c45308cfa796e01d61899054b4f"
+    },
+    {
+      "path": "tools/preserve.py",
+      "bytes": 3215,
+      "sha256": "fcfc0c5681540e88b9a4a32cb297b0480340f92e770e5995bd0f544de661f448"
+    },
+    {
+      "path": "tools/preset-catalog.mjs",
+      "bytes": 417,
+      "sha256": "97e354c1682f5705a84aa88ccfd3afeed3e061a819f95aa7b774b49b285cfae5"
+    },
+    {
+      "path": "tools/resources.mjs",
+      "bytes": 2868,
+      "sha256": "78375dc54c1706658dd5dd2f062676bac20157875e8832ecfbb13518cf7bd514"
+    },
+    {
+      "path": "tools/serve.mjs",
+      "bytes": 2807,
+      "sha256": "14a0637828e3fd40e9e28e48860eb3964ffddecd12efd87a9330f720a568746a"
+    },
+    {
+      "path": "tools/smoke.mjs",
+      "bytes": 751,
+      "sha256": "c6efbb01dfdfd0353720bef65eb567feb486940d5755d639c1a981e73082e575"
+    },
+    {
+      "path": "tools/studio.test.mjs",
+      "bytes": 4127,
+      "sha256": "1bd94ff9a690e4610ccf297bfc91898a569681cc8f0913548d5fff9bee8eb6f3"
+    },
+    {
+      "path": "tools/summary.py",
+      "bytes": 2715,
+      "sha256": "72a9abf98d07b62aa20ce2d54ad7210803f9911258fbfffe127677098c0f1d1e"
+    },
+    {
+      "path": "tools/transfer-data.mjs",
+      "bytes": 2894,
+      "sha256": "3a1db2ab1fdcc757bfbc43cbfc91735a0d4e4d22601f3bcde8832ac80e678296"
+    },
+    {
+      "path": "transfers.mjs",
+      "bytes": 277492,
+      "sha256": "abc798a18a0c5b20887f053ee17bcc1104619f0a6c33359c2d4288b728d1a72c"
+    }
+  ]
+}

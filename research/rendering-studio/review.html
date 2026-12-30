@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>作品評価 — 数式アート演出工房</title><link rel="stylesheet" href="studio.css"></head>
+<body><main class="shell">
+  <p><a href="index.html">数式アート演出工房へ</a></p>
+  <div class="intro"><div><p class="eyebrow">REVIEW / STUDIO-U-01</p><h1>単位円の作品評価</h1><p class="lede">A〜Eは同じ単位円を描いた5条件です。各項目を1〜5で評価し、見分けづらい箇所を記録してください。</p></div></div>
+  <form class="room" id="review">
+    <div class="selection"><label>評価者コード（任意）<input id="reviewer" type="text" maxlength="40" autocomplete="off"></label><label>評価者の種別<select id="reviewer-kind"><option value="human">人間</option><option value="ai">AI</option></select></label></div>
+    <p class="room-note">各図版の再生ボタンで同じ描画設定を動かせます。動画を見ない場合、動きの採点は空欄にできます。</p>
+    <div id="blind-plates" class="review-grid"></div>
+    <button type="submit">評価結果JSONを保存</button><p id="review-status" role="status"></p>
+  </form>
+</main><script type="module" src="review.mjs"></script></body>
+</html>

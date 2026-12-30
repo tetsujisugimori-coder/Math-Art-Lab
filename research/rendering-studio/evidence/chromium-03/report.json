@@ -1,0 +1,635 @@
+{
+  "profile": "hardware",
+  "browser": "145.0.7632.6",
+  "playwright": "1.58.2",
+  "at": "2026-12-09T08:05:04.795Z",
+  "tests": [
+    {
+      "id": "desktop",
+      "status": "PASS",
+      "details": {
+        "formula": "x = cos t, y = sin t　(0 ≤ t ≤ 2π)"
+      }
+    },
+    {
+      "id": "renderer-canvas",
+      "status": "PASS",
+      "details": {
+        "before": "1fb16dbfcc711c7d068b25d0cb2e7a92ca17217d96a8bd0143ca3be3d1e47f9b",
+        "after": "7bd67629b08da39335492535ed06b14b53339b5736cc33437182034027b6f23c",
+        "output": "16a6c67fe32ef182a87fe50bc9fc01565c34e2db57e0bb519e217fbd137dc6fe"
+      }
+    },
+    {
+      "id": "renderer-svg",
+      "status": "PASS",
+      "details": {
+        "before": "1fb16dbfcc711c7d068b25d0cb2e7a92ca17217d96a8bd0143ca3be3d1e47f9b",
+        "after": "20b3e58c44a421abc0486e02adbdf45deb3f82dc93c6bba0c9a082abc6419643",
+        "output": "7f847473575c043f1a1e1521b2bd9ddefbe98ea6f427e332ddc5ca11a1f1b1d3"
+      }
+    },
+    {
+      "id": "renderer-webgl",
+      "status": "PASS",
+      "details": {
+        "before": "1fb16dbfcc711c7d068b25d0cb2e7a92ca17217d96a8bd0143ca3be3d1e47f9b",
+        "after": "4861b9ccf4107f93e8b1c4f0670378a13d853724769ea1b985adea3c06448d3b",
+        "output": "910a4c1bea0b2acc3cc1874e4d7bfd2cfc715d6c2c35c400619db2724b281677"
+      }
+    },
+    {
+      "id": "shape-and-transfer",
+      "status": "PASS",
+      "details": [
+        "circle",
+        "line",
+        "rose",
+        "lissajous",
+        "spiral",
+        "bloom",
+        "sky",
+        "loom",
+        "mirror"
+      ]
+    },
+    {
+      "id": "effect-stack-and-json",
+      "status": "PASS",
+      "details": [
+        [
+          "glow",
+          0.8
+        ],
+        [
+          "particles",
+          0.8
+        ],
+        [
+          "trail",
+          0.8
+        ],
+        [
+          "aberration",
+          0.8
+        ],
+        [
+          "vignette",
+          0.8
+        ],
+        [
+          "rays",
+          0.8
+        ]
+      ]
+    },
+    {
+      "id": "single-effect-controls",
+      "status": "PASS",
+      "details": [
+        {
+          "id": "glow",
+          "art": "f238ea6befcd510a6a809c1bf6dff9db52e9c22e9555242bb95702fea54426a1"
+        },
+        {
+          "id": "particles",
+          "art": "7b3c3a285dffa37284e90ed7c938898a8fbc96e8f3281dde0a74f913c83a4b39"
+        },
+        {
+          "id": "trail",
+          "art": "7cdc1aa6d33439c64b1197818c469d8b6728ac8cbf571ecdd7d43cf48d265f48"
+        },
+        {
+          "id": "aberration",
+          "art": "e61f0808668549d971725abeaab748ec3720111f63e42a1dc1d4cb8dcc4f3787"
+        },
+        {
+          "id": "rays",
+          "art": "b50215ad1ac5b44e3d582f07af3d24e00f466e9689d1a9c9e6e0c0b621af4377"
+        },
+        {
+          "id": "vignette",
+          "art": "6ab69d57bfd1b77be0a7c0a7533e1c6f5b1c26041b52fa1572e0ad48a88db3dc"
+        }
+      ]
+    },
+    {
+      "id": "gpu-runtime-loss-and-release",
+      "status": "PASS",
+      "details": "WebGLが停止しました。Canvas 2Dへ切り替えました。"
+    },
+    {
+      "id": "mobile-and-motion",
+      "status": "PASS",
+      "details": [
+        {
+          "w": 375,
+          "scroll": 375
+        },
+        {
+          "w": 320,
+          "scroll": 320
+        },
+        {
+          "w": 812,
+          "scroll": 812
+        }
+      ]
+    },
+    {
+      "id": "webgl-start-fallback",
+      "status": "PASS",
+      "details": 660029
+    },
+    {
+      "id": "history-observation",
+      "status": "PASS",
+      "details": {
+        "persisted": "false",
+        "renderer": "webgl"
+      }
+    },
+    {
+      "id": "blind-review-and-device-ticket",
+      "status": "PASS",
+      "details": {
+        "ratings": 5,
+        "deviceSteps": 10,
+        "eventType": "synthetic desktop automation"
+      }
+    },
+    {
+      "id": "video-growth",
+      "status": "PASS",
+      "details": {
+        "duration": 5,
+        "width": 640,
+        "height": 400,
+        "ended": true,
+        "media": "aureole-growth.mp4",
+        "total": 80,
+        "dropped": 1,
+        "frames": [
+          [
+            0.0625,
+            2,
+            78657
+          ],
+          [
+            0.125,
+            3,
+            78440
+          ],
+          [
+            0.1875,
+            4,
+            78942
+          ],
+          [
+            0.3125,
+            6,
+            78972
+          ],
+          [
+            0.375,
+            7,
+            79589
+          ],
+          [
+            0.4375,
+            8,
+            79417
+          ],
+          [
+            0.5,
+            9,
+            79603
+          ],
+          [
+            0.5625,
+            10,
+            79475
+          ],
+          [
+            0.625,
+            11,
+            79375
+          ],
+          [
+            0.6875,
+            12,
+            79735
+          ],
+          [
+            0.75,
+            13,
+            80191
+          ],
+          [
+            0.8125,
+            14,
+            80320
+          ],
+          [
+            0.875,
+            15,
+            80464
+          ],
+          [
+            0.9375,
+            16,
+            81091
+          ],
+          [
+            1,
+            17,
+            80976
+          ],
+          [
+            1.0625,
+            18,
+            81218
+          ],
+          [
+            1.125,
+            19,
+            81195
+          ],
+          [
+            1.1875,
+            20,
+            81689
+          ],
+          [
+            1.25,
+            21,
+            81447
+          ],
+          [
+            1.3125,
+            22,
+            81593
+          ],
+          [
+            1.375,
+            23,
+            81903
+          ],
+          [
+            1.4375,
+            24,
+            82582
+          ],
+          [
+            1.5,
+            25,
+            83132
+          ],
+          [
+            1.5625,
+            26,
+            83853
+          ],
+          [
+            1.625,
+            27,
+            84003
+          ],
+          [
+            1.6875,
+            28,
+            84558
+          ],
+          [
+            1.75,
+            29,
+            84672
+          ],
+          [
+            1.8125,
+            30,
+            84916
+          ],
+          [
+            1.875,
+            31,
+            84784
+          ],
+          [
+            1.9375,
+            32,
+            85303
+          ],
+          [
+            2,
+            33,
+            85499
+          ],
+          [
+            2.0625,
+            34,
+            85778
+          ],
+          [
+            2.125,
+            35,
+            85634
+          ],
+          [
+            2.1875,
+            36,
+            86332
+          ],
+          [
+            2.25,
+            37,
+            86500
+          ],
+          [
+            2.3125,
+            38,
+            86196
+          ],
+          [
+            2.375,
+            39,
+            86315
+          ],
+          [
+            2.4375,
+            40,
+            85915
+          ],
+          [
+            2.5,
+            41,
+            86230
+          ],
+          [
+            2.5625,
+            42,
+            86393
+          ],
+          [
+            2.625,
+            43,
+            86082
+          ],
+          [
+            2.6875,
+            44,
+            86097
+          ],
+          [
+            2.75,
+            45,
+            86169
+          ],
+          [
+            2.8125,
+            46,
+            85541
+          ],
+          [
+            2.875,
+            47,
+            85194
+          ],
+          [
+            2.9375,
+            48,
+            85577
+          ],
+          [
+            3,
+            49,
+            85506
+          ],
+          [
+            3.0625,
+            50,
+            85120
+          ],
+          [
+            3.125,
+            51,
+            85239
+          ],
+          [
+            3.1875,
+            52,
+            85349
+          ],
+          [
+            3.25,
+            53,
+            84904
+          ],
+          [
+            3.3125,
+            54,
+            84851
+          ],
+          [
+            3.375,
+            55,
+            85036
+          ],
+          [
+            3.4375,
+            56,
+            85076
+          ],
+          [
+            3.5,
+            57,
+            85346
+          ],
+          [
+            3.5625,
+            58,
+            85181
+          ],
+          [
+            3.625,
+            59,
+            85525
+          ],
+          [
+            3.6875,
+            60,
+            84982
+          ],
+          [
+            3.75,
+            61,
+            85059
+          ],
+          [
+            3.8125,
+            62,
+            85161
+          ],
+          [
+            3.875,
+            63,
+            85260
+          ],
+          [
+            3.9375,
+            64,
+            85743
+          ],
+          [
+            4,
+            65,
+            86463
+          ],
+          [
+            4.0625,
+            66,
+            86577
+          ],
+          [
+            4.125,
+            67,
+            86041
+          ],
+          [
+            4.1875,
+            68,
+            86683
+          ],
+          [
+            4.25,
+            69,
+            87198
+          ],
+          [
+            4.3125,
+            70,
+            87112
+          ],
+          [
+            4.375,
+            71,
+            87434
+          ],
+          [
+            4.4375,
+            72,
+            88392
+          ],
+          [
+            4.5,
+            73,
+            88556
+          ],
+          [
+            4.5625,
+            74,
+            89112
+          ],
+          [
+            4.625,
+            75,
+            89113
+          ],
+          [
+            4.6875,
+            76,
+            89462
+          ],
+          [
+            4.75,
+            77,
+            89554
+          ],
+          [
+            4.8125,
+            78,
+            89770
+          ],
+          [
+            4.875,
+            79,
+            89282
+          ],
+          [
+            4.9375,
+            80,
+            89373
+          ]
+        ]
+      }
+    },
+    {
+      "id": "video-reflection",
+      "status": "FAIL",
+      "error": "page.evaluate: Error: Video load error timeout\n    at eval (eval at evaluate (:290:30), <anonymous>:4:78)"
+    },
+    {
+      "id": "film-still-fallback",
+      "status": "PASS",
+      "details": {
+        "frames": 3,
+        "width": 640
+      }
+    }
+  ],
+  "errors": [],
+  "identity": {
+    "webgl": {
+      "vendor": "Google Inc. (Intel)",
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    "devices": [
+      {
+        "vendorId": 32902,
+        "deviceId": 42891,
+        "subSysId": 324015448,
+        "revision": 4,
+        "vendorString": "",
+        "deviceString": "Intel(R) UHD Graphics",
+        "driverVendor": "Intel",
+        "driverVersion": "32.0.101.7085"
+      },
+      {
+        "vendorId": 4318,
+        "deviceId": 11672,
+        "subSysId": 324015448,
+        "revision": 161,
+        "vendorString": "",
+        "deviceString": "NVIDIA GeForce RTX 5050 Laptop GPU",
+        "driverVendor": "",
+        "driverVersion": "32.0.16.2114"
+      },
+      {
+        "vendorId": 5140,
+        "deviceId": 140,
+        "subSysId": 0,
+        "revision": 0,
+        "vendorString": "",
+        "deviceString": "Microsoft Basic Render Driver",
+        "driverVendor": "",
+        "driverVersion": "10.0.26100.10248"
+      }
+    ],
+    "featureStatus": {
+      "2d_canvas": "enabled",
+      "direct_rendering_display_compositor": "disabled_off_ok",
+      "gpu_compositing": "enabled",
+      "multiple_raster_threads": "enabled_on",
+      "opengl": "enabled_on",
+      "rasterization": "enabled",
+      "raw_draw": "disabled_off_ok",
+      "skia_graphite": "disabled_off",
+      "trees_in_viz": "disabled_off",
+      "video_decode": "enabled",
+      "video_encode": "enabled",
+      "webgl": "enabled",
+      "webgpu": "enabled",
+      "webnn": "disabled_off"
+    }
+  }
+}

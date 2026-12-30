@@ -1,0 +1,191 @@
+{
+  "profile": "webkit",
+  "browser": "26.0",
+  "playwright": "1.58.2",
+  "at": "2026-12-09T08:06:39.236Z",
+  "tests": [
+    {
+      "id": "desktop",
+      "status": "PASS",
+      "details": {
+        "formula": "x = cos t, y = sin t　(0 ≤ t ≤ 2π)"
+      }
+    },
+    {
+      "id": "renderer-canvas",
+      "status": "PASS",
+      "details": {
+        "before": "147241368ec791f7359d9f0b388b706e0edef0e72816ed43485727050a94972d",
+        "after": "e43f68e1e9c431945ed22aac9e5598bfb91a43294b5ec6ff9b04e64eb1ff1096",
+        "output": "03684111a0e24239c7828b720551276f7adff08c161fa27536fbda6b95dc32c8"
+      }
+    },
+    {
+      "id": "renderer-svg",
+      "status": "PASS",
+      "details": {
+        "before": "147241368ec791f7359d9f0b388b706e0edef0e72816ed43485727050a94972d",
+        "after": "88916dbe040e85737b5ec139e6a08e7b2301323f932ad12d6022179df347f620",
+        "output": "415295862a920cef1509350a3ed6982696fa4c260a5f2e20879005a80f06889d"
+      }
+    },
+    {
+      "id": "renderer-webgl",
+      "status": "PASS",
+      "details": {
+        "before": "147241368ec791f7359d9f0b388b706e0edef0e72816ed43485727050a94972d",
+        "after": "2e19a6cb1ee1fa7963dc6f57b1bab6fc5fef488c3093c51f2c1cb4273ebd7a7b",
+        "output": "8df772fcc59f4016e7231c5ea374b6ec6f83ac29a469592566ad5ea8f5d6bdec"
+      }
+    },
+    {
+      "id": "shape-and-transfer",
+      "status": "PASS",
+      "details": [
+        "circle",
+        "line",
+        "rose",
+        "lissajous",
+        "spiral",
+        "bloom",
+        "sky",
+        "loom",
+        "mirror"
+      ]
+    },
+    {
+      "id": "effect-stack-and-json",
+      "status": "PASS",
+      "details": [
+        [
+          "glow",
+          0.8
+        ],
+        [
+          "particles",
+          0.8
+        ],
+        [
+          "trail",
+          0.8
+        ],
+        [
+          "aberration",
+          0.8
+        ],
+        [
+          "vignette",
+          0.8
+        ],
+        [
+          "rays",
+          0.8
+        ]
+      ]
+    },
+    {
+      "id": "single-effect-controls",
+      "status": "PASS",
+      "details": [
+        {
+          "id": "glow",
+          "art": "ccf01c3b488d7ff5f53af4742d848b33cc144385a92e5c04e9bb3c52b495e549"
+        },
+        {
+          "id": "particles",
+          "art": "81cc85f558aa87e4e9652095bd9ab4e4eea38261371c3d3df8af3cf5dc3b76cb"
+        },
+        {
+          "id": "trail",
+          "art": "2c23ef3589bc913fba8395cb37d1e3033d40acd6e3c827667335770b31e235ad"
+        },
+        {
+          "id": "aberration",
+          "art": "69e9fb7ee9c8b50c97bd9ce0a57152caeb7e87e7c3906f3fe2d3358fbda3588f"
+        },
+        {
+          "id": "rays",
+          "art": "6f7c5b1675741eb08d39efdb8e54fccc7afef9934832582372bb63bc80edadbf"
+        },
+        {
+          "id": "vignette",
+          "art": "a7513d17adc8e5944022da5895613f5b67df7062574fd2278938da298f5c74fa"
+        }
+      ]
+    },
+    {
+      "id": "gpu-runtime-loss-and-release",
+      "status": "PASS",
+      "details": "WebGLが停止しました。Canvas 2Dへ切り替えました。"
+    },
+    {
+      "id": "mobile-and-motion",
+      "status": "PASS",
+      "details": [
+        {
+          "w": 375,
+          "scroll": 375
+        },
+        {
+          "w": 320,
+          "scroll": 320
+        },
+        {
+          "w": 812,
+          "scroll": 812
+        }
+      ]
+    },
+    {
+      "id": "webgl-start-fallback",
+      "status": "PASS",
+      "details": 324885
+    },
+    {
+      "id": "history-observation",
+      "status": "PASS",
+      "details": {
+        "persisted": "false",
+        "renderer": "webgl"
+      }
+    },
+    {
+      "id": "blind-review-and-device-ticket",
+      "status": "PASS",
+      "details": {
+        "ratings": 5,
+        "deviceSteps": 10,
+        "eventType": "synthetic desktop automation"
+      }
+    },
+    {
+      "id": "video-growth",
+      "status": "FAIL",
+      "error": "page.evaluate: Error: Video load error timeout readyState=0"
+    },
+    {
+      "id": "video-reflection",
+      "status": "FAIL",
+      "error": "page.evaluate: Error: Video load error timeout readyState=0"
+    },
+    {
+      "id": "film-still-fallback",
+      "status": "PASS",
+      "details": {
+        "frames": 3,
+        "width": 640
+      }
+    }
+  ],
+  "errors": [],
+  "identity": {
+    "webgl": {
+      "vendor": "Apple Inc.",
+      "renderer": "Apple GPU"
+    }
+  },
+  "videoCapabilities": {
+    "h264": "probably",
+    "vp9": "probably"
+  }
+}
